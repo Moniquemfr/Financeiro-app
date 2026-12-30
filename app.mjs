@@ -15,10 +15,10 @@ async function tentar(f) { erro = ''; try { await f(); } catch (e) { if (e insta
 const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; };
 
 function entrar(pediu = false) {
-  const campo = pediu ? el('input', { id: 'codigo', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 10 }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
-  mostrar(el('h1', {}, 'Financeiro'), el('p', { class: 'cinza' }, pediu ? `Mandei um código para ${email}.` : 'Entre com seu e-mail. Você recebe um código, sem precisar de senha.'), aviso(),
-    el('label', {}, pediu ? 'Código' : 'E-mail', campo),
-    botao(pediu ? 'Entrar' : 'Receber código', async () => {
+  const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
+  mostrar(el('h1', {}, 'Financeiro'), el('p', { class: 'cinza' }, pediu ? `Mandei um e-mail para ${email}. Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
+    el('label', {}, pediu ? 'Código ou link' : 'E-mail', campo),
+    botao(pediu ? 'Entrar' : 'Receber e-mail', async () => {
       erro = ''; const v = campo.value.trim(); if (!v) return campo.focus();
       try { if (!pediu) { email = v; await api.pedirCodigo(v); return entrar(true); } await api.confirmar(email, v); } catch (e) { erro = e instanceof TypeError ? 'Sem internet agora.' : e.message; return entrar(pediu); }
       await tentar(carregar);

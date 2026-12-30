@@ -1,4 +1,14 @@
 export class SemSessao extends Error {}
+/** Aceita o código ou o link inteiro do e-mail, mesmo embrulhado pela proteção do Outlook. */
+export function lerAcesso(texto) {
+  let t = texto.trim().replace(/^<|>$/g, '');
+  for (let i = 0; i < 3 && /^https?:/i.test(t); i++) {
+    let u; try { u = new URL(t); } catch { return null; }
+    const h = u.searchParams.get('token_hash') || u.searchParams.get('token'); if (h) return { type: 'email', token_hash: h };
+    t = u.searchParams.get('url') || '';
+  }
+  t = t.replace(/[\s-]/g, ''); return /^\d{6,10}$/.test(t) ? { token: t } : null;
+}
 export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = localStorage }) {
   const K = 'financeiro.sessao'; let s = null, renovando = null;
   try { s = JSON.parse(guarda.getItem(K)); } catch { s = null; }
@@ -24,7 +34,7 @@ export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = l
   return {
     entrou: () => !!s,
     async pedirCodigo(email) { const r = await post('/auth/v1/otp', { email, create_user: false }); if (!r.ok) throw Error(r.status === 429 ? 'Muitos pedidos seguidos. Espere um pouco e tente de novo.' : 'Não consegui enviar o código. Confira o e-mail.'); },
-    async confirmar(email, codigo) { const r = await post('/auth/v1/verify', { type: 'email', email, token: codigo }); if (!r.ok) throw Error('Código errado ou vencido.'); salvar(await r.json()); },
+    async confirmar(email, texto) { const a = lerAcesso(texto); if (!a) throw Error('Não reconheci. Cole o código ou o link inteiro do e-mail.'); const r = await post('/auth/v1/verify', a.token_hash ? a : { type: 'email', email, token: a.token }); if (!r.ok) throw Error('Código ou link vencido, ou já usado. Peça outro.'); salvar(await r.json()); },
     async sair() { const t = s?.access_token; salvar(null); if (t) await post('/auth/v1/logout?scope=local', {}, t).catch(() => {}); },
     espacos: () => rpc('financeiro_espacos'), painel: (w) => rpc('app_painel', { p_workspace: w }),
     pagar: (w, c) => rpc('app_marcar_pago', { p_workspace: w, p_conta: c }), desfazer: (w, c) => rpc('app_desfazer_pago', { p_workspace: w, p_conta: c }),
