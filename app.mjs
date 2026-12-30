@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=4'; import { criarApi, SemSessao } from './api.mjs?v=4';
-import * as R from './cobranca.mjs?v=4';
+import { config } from './config.mjs?v=6'; import { criarApi, SemSessao } from './api.mjs?v=6';
+import * as R from './cobranca.mjs?v=6';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -47,19 +47,25 @@ function contas() {
 let avisos = 'verificando';
 const iphone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const prazo = (p, ms, nome) => { let t; return Promise.race([p, new Promise((_, x) => { t = setTimeout(() => x(Error('demorou demais')), ms); })]).catch((e) => { throw Error(`Os avisos pararam na etapa “${nome}”. Detalhe: ${e.name}: ${e.message}`); }).finally(() => clearTimeout(t)); };
+async function prontoParaAvisos() {
+  const reg = await navigator.serviceWorker.register('sw.js'), w = reg.active ? null : reg.installing || reg.waiting;
+  if (w) await new Promise((ok, x) => { const v = () => { if (w.state === 'activated') ok(); else if (w.state === 'redundant') x(Error('instalação recusada')); }; w.addEventListener('statechange', v); v(); });
+  return reg;
+}
 async function inscrever() {
-  const reg = await navigator.serviceWorker.ready, chave = bytes((await api.aviso({ acao: 'chave' })).chave);
-  let i = await reg.pushManager.getSubscription();
+  const reg = await prazo(prontoParaAvisos(), 15000, 'preparar o navegador'), chave = bytes((await prazo(api.aviso({ acao: 'chave' }), 20000, 'falar com a base')).chave);
+  let i = await prazo(reg.pushManager.getSubscription(), 10000, 'ver o aparelho');
   const atual = i?.options?.applicationServerKey && new Uint8Array(i.options.applicationServerKey);
   if (atual && atual.join() !== chave.join()) { await i.unsubscribe(); i = null; }
-  i ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
-  await api.aviso({ acao: 'registrar', inscricao: i.toJSON() });
+  i ??= await prazo(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave }), 30000, 'ligar ao serviço de avisos');
+  await prazo(api.aviso({ acao: 'registrar', inscricao: i.toJSON() }), 20000, 'guardar o aparelho');
 }
 async function verAvisos() {
   if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) avisos = iphone && !instalado ? 'instalar' : 'sem';
   else if (Notification.permission === 'denied') avisos = 'bloqueado';
   else if (Notification.permission !== 'granted') avisos = 'pedir';
-  else { try { await inscrever(); avisos = 'ligado'; } catch { avisos = 'pedir'; } }
+  else { try { await inscrever(); avisos = 'ligado'; } catch (e) { avisos = 'pedir'; recado = e.message; } }
   if (dados && !curto) desenhar();
 }
 const testar = async () => { const r = await api.aviso({ acao: 'teste' }); if (!r.enviados) throw Error('O aviso de teste não saiu. Me conte no Claude que deu este erro.'); recado = 'Aviso de teste enviado. Ele deve aparecer em alguns segundos.'; };
@@ -68,10 +74,11 @@ function blocoAvisos() {
   const t = { instalar: 'Para receber avisos no iPhone, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o app pelo ícone.', sem: 'Este navegador não recebe avisos.', bloqueado: 'Os avisos estão bloqueados. Libere nos Ajustes do aparelho, em Notificações, Financeiro.' }[avisos];
   if (avisos === 'verificando' || avisos === 'aguarde') return null; if (t) return el('p', { class: 'cinza' }, t);
   if (avisos === 'ligado') return el('section', { class: 'cartao' }, el('p', {}, recado || 'Avisos ligados neste aparelho, às 9h.'), botao('Mandar um aviso de teste', () => tentar(testar), 'leve'));
-  return el('section', { class: 'cartao' }, el('h2', {}, 'Receber o aviso das 9h'), el('p', { class: 'cinza' }, 'Uma mensagem por dia, só quando houver conta para ver.'), botao('Permitir avisos', async () => {
+  return el('section', { class: 'cartao' }, el('h2', {}, 'Receber o aviso das 9h'), el('p', { class: 'cinza' }, 'Uma mensagem por dia, só quando houver conta para ver.'), recado && el('p', { class: 'erro', role: 'alert' }, recado), botao('Permitir avisos', async (b) => {
     // O pedido tem que ser a primeira coisa depois do toque, senão o iPhone recusa.
-    const r = await Notification.requestPermission(); if (r !== 'granted') { avisos = r === 'denied' ? 'bloqueado' : 'pedir'; return desenhar(); }
-    await tentar(async () => { await inscrever(); avisos = 'ligado'; await testar(); });
+    const r = await Notification.requestPermission(); if (r !== 'granted') { avisos = r === 'denied' ? 'bloqueado' : 'pedir'; recado = 'O navegador não confirmou a permissão. Tente de novo e escolha Permitir.'; return desenhar(); }
+    b.textContent = 'Ligando os avisos…'; recado = '';
+    await tentar(async () => { try { await inscrever(); } catch (e) { recado = e.message; return; } avisos = 'ligado'; await testar(); });
   }, 'forte'));
 }
 function dinheiroCurto() {
@@ -93,5 +100,5 @@ function dividas() {
 async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = null; aba = 'contas'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = null; erro = ''; desenhar(); scrollTo(0, 0); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto) tentar(carregar); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => { recado = `Os avisos pararam na etapa “preparar o navegador”. Detalhe: ${e.name}: ${e.message}`; });
 api.entrou() ? tentar(carregar) : entrar();
