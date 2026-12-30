@@ -1,5 +1,5 @@
-import { config } from './config.mjs'; import { criarApi, SemSessao } from './api.mjs';
-import * as R from './cobranca.mjs';
+import { config } from './config.mjs?v=3'; import { criarApi, SemSessao } from './api.mjs?v=3';
+import * as R from './cobranca.mjs?v=3';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -16,13 +16,13 @@ const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dado
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
-  mostrar(el('h1', {}, 'Financeiro'), el('p', { class: 'cinza' }, pediu ? `Mandei um e-mail para ${email}. Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
+  mostrar(el('h1', {}, 'Financeiro'), el('p', { class: 'cinza' }, pediu ? `${email ? `Abra o e-mail enviado para ${email}. ` : ''}Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
     el('label', {}, pediu ? 'Código ou link' : 'E-mail', campo),
     botao(pediu ? 'Entrar' : 'Receber e-mail', async () => {
       erro = ''; const v = campo.value.trim(); if (!v) return campo.focus();
       try { if (!pediu) { email = v; await api.pedirCodigo(v); return entrar(true); } await api.confirmar(email, v); } catch (e) { erro = e instanceof TypeError ? 'Sem internet agora.' : e.message; return entrar(pediu); }
       await tentar(carregar);
-    }, 'forte'), pediu && botao('Usar outro e-mail', () => { erro = ''; entrar(); }, 'leve'));
+    }, 'forte'), !pediu && botao('Já recebi o e-mail', () => { erro = ''; email = campo.value.trim(); entrar(true); }, 'leve'), pediu && botao('Usar outro e-mail', () => { erro = ''; entrar(); }, 'leve'));
 }
 
 function desenhar() {
