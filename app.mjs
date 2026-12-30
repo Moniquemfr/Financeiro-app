@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=3'; import { criarApi, SemSessao } from './api.mjs?v=3';
-import * as R from './cobranca.mjs?v=3';
+import { config } from './config.mjs?v=4'; import { criarApi, SemSessao } from './api.mjs?v=4';
+import * as R from './cobranca.mjs?v=4';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -12,7 +12,7 @@ const mostrar = (...n) => { tela.replaceChildren(...n.flat(Infinity).filter(Bool
 const aviso = () => erro && el('p', { class: 'erro', role: 'alert' }, erro);
 
 async function tentar(f) { erro = ''; try { await f(); } catch (e) { if (e instanceof SemSessao) { dados = null; erro = e.message; return entrar(); } erro = e instanceof TypeError ? 'Sem internet agora. Nada foi alterado.' : e.message; } desenhar(); }
-const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; };
+const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
@@ -42,7 +42,37 @@ function contas() {
     l.length > 1 && el('section', { class: 'cartao lista' }, el('h2', {}, urgentes > 1 ? 'As outras' : 'Podem esperar'), l.slice(1).map((x) => linha(x.nome, R.brl(x.centavos), maius(R.quando(x, h))))),
     l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + x.centavos, 0))),
     dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
-    botao('Sair', sair, 'leve')];
+    blocoAvisos(), botao('Sair', sair, 'leve')];
+}
+let avisos = 'verificando';
+const iphone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function inscrever() {
+  const reg = await navigator.serviceWorker.ready, chave = bytes((await api.aviso({ acao: 'chave' })).chave);
+  let i = await reg.pushManager.getSubscription();
+  const atual = i?.options?.applicationServerKey && new Uint8Array(i.options.applicationServerKey);
+  if (atual && atual.join() !== chave.join()) { await i.unsubscribe(); i = null; }
+  i ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
+  await api.aviso({ acao: 'registrar', inscricao: i.toJSON() });
+}
+async function verAvisos() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) avisos = iphone && !instalado ? 'instalar' : 'sem';
+  else if (Notification.permission === 'denied') avisos = 'bloqueado';
+  else if (Notification.permission !== 'granted') avisos = 'pedir';
+  else { try { await inscrever(); avisos = 'ligado'; } catch { avisos = 'pedir'; } }
+  if (dados && !curto) desenhar();
+}
+const testar = async () => { const r = await api.aviso({ acao: 'teste' }); if (!r.enviados) throw Error('O aviso de teste não saiu. Me conte no Claude que deu este erro.'); recado = 'Aviso de teste enviado. Ele deve aparecer em alguns segundos.'; };
+let recado = '';
+function blocoAvisos() {
+  const t = { instalar: 'Para receber avisos no iPhone, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o app pelo ícone.', sem: 'Este navegador não recebe avisos.', bloqueado: 'Os avisos estão bloqueados. Libere nos Ajustes do aparelho, em Notificações, Financeiro.' }[avisos];
+  if (avisos === 'verificando' || avisos === 'aguarde') return null; if (t) return el('p', { class: 'cinza' }, t);
+  if (avisos === 'ligado') return el('section', { class: 'cartao' }, el('p', {}, recado || 'Avisos ligados neste aparelho, às 9h.'), botao('Mandar um aviso de teste', () => tentar(testar), 'leve'));
+  return el('section', { class: 'cartao' }, el('h2', {}, 'Receber o aviso das 9h'), el('p', { class: 'cinza' }, 'Uma mensagem por dia, só quando houver conta para ver.'), botao('Permitir avisos', async () => {
+    // O pedido tem que ser a primeira coisa depois do toque, senão o iPhone recusa.
+    const r = await Notification.requestPermission(); if (r !== 'granted') { avisos = r === 'denied' ? 'bloqueado' : 'pedir'; return desenhar(); }
+    await tentar(async () => { await inscrever(); avisos = 'ligado'; await testar(); });
+  }, 'forte'));
 }
 function dinheiroCurto() {
   const juro = Object.fromEntries(dados.dividas.filter((d) => d.conta).map((d) => [d.conta, d.juroMes])), base = dados.contas.map((c) => ({ ...c, juroMes: juro[c.id] ?? 0 })), l = R.abertas(base), h = hoje();
@@ -60,7 +90,7 @@ function dividas() {
   return [el('div', {}, el('p', { class: 'cinza' }, 'Total que falta pagar'), el('h1', {}, R.brl(com.reduce((s, d) => s + d.centavos, 0))), com.length < l.length && el('p', { class: 'cinza' }, `Sem contar ${l.length - com.length} sem valor conhecido.`)), aviso(),
     l.map((d) => el('section', { class: 'cartao' + (d === topo ? ' ouro' : '') }, linha(el('h2', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), el('p', { class: 'juro' }, d.juroMes == null ? 'Juro a confirmar' : `Juro de ${String(d.juroMes).replace('.', ',')}% ao mês${d === topo ? ', o mais alto' : ''}`), d.observacao && el('p', { class: 'cinza' }, d.observacao)))];
 }
-async function sair() { await api.sair(); espaco = dados = ultima = curto = null; aba = 'contas'; entrar(); }
+async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = null; aba = 'contas'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = null; erro = ''; desenhar(); scrollTo(0, 0); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto) tentar(carregar); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

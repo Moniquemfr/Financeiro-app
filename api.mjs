@@ -31,7 +31,13 @@ export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = l
     if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || 'A base não respondeu.');
     return r.json();
   }
+  async function aviso(corpo) {
+    const chama = async (f) => post('/functions/v1/aviso', corpo, await token(f));
+    let r = await chama(); if (r.status === 401) r = await chama(true);
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw Error('Não consegui ligar os avisos agora. Tente de novo.'); return j;
+  }
   return {
+    aviso,
     entrou: () => !!s,
     async pedirCodigo(email) { const r = await post('/auth/v1/otp', { email, create_user: false }); if (!r.ok) throw Error(r.status === 429 ? 'Muitos pedidos seguidos. Espere um pouco e tente de novo.' : 'Não consegui enviar o código. Confira o e-mail.'); },
     async confirmar(email, texto) { const a = lerAcesso(texto); if (!a) throw Error('Não reconheci. Cole o código ou o link inteiro do e-mail.'); const r = await post('/auth/v1/verify', a.token_hash ? a : { type: 'email', email, token: a.token }); if (!r.ok) throw Error('Código ou link vencido, ou já usado. Peça outro.'); salvar(await r.json()); },
