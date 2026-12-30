@@ -1,0 +1,23 @@
+import test from 'node:test'; import a from 'node:assert/strict';
+import * as m from './cobranca.mjs';
+const C = () => [
+ { id:'en', nome:'Energia', centavos:18000, vence:'2027-01-06', essencial:true },
+ { id:'in', nome:'Internet', centavos:11000, vence:'2027-01-08' },
+ { id:'cv', nome:'Cartão Verde', centavos:64000, vence:'2027-01-10', juroMes:12 },
+ { id:'es', nome:'Escola', centavos:75000, vence:'2027-01-15', essencial:true },
+ { id:'em', nome:'Parcela do empréstimo', centavos:26000, vence:'2027-01-20', juroMes:3 }];
+const pagar = (ids) => ids.reduce((c, i) => m.marcarPaga(c, i, '2027-01-06', 'app'), C());
+test('véspera', () => { const x = m.mensagemDoDia(C(), '2027-01-05'); a.equal(x.titulo, 'Energia: R$\u00a0180,00'); a.equal(x.texto, 'Vence amanhã. As outras 4 contas podem esperar.'); });
+test('no dia', () => a.match(m.mensagemDoDia(C(), '2027-01-06').texto, /^Vence hoje\./));
+test('atrasada não esconde a que vence amanhã', () => { const x = m.mensagemDoDia(C(), '2027-01-07'); a.equal(x.contaId, 'en'); a.match(x.texto, /^Venceu ontem\./); a.match(x.texto, /Internet \(vence amanhã\)/); a.match(x.texto, /As outras 3/); });
+test('paga para de cobrar', () => a.equal(m.mensagemDoDia(pagar(['en']), '2027-01-06'), null));
+test('domingo em dia', () => { const x = m.mensagemDoDia(pagar(['en','in','cv','es']), '2027-01-17'); a.equal(x.tipo, 'tudo_em_dia'); a.match(x.texto, /empréstimo: R\$\u00a0260,00, quarta, 20 de janeiro/); });
+test('dia comum sem conta: silêncio', () => a.equal(m.mensagemDoDia(pagar(['en','in','cv','es']), '2027-01-16'), null));
+test('domingo com conta vencendo cobra, não diz que está em dia', () => a.equal(m.mensagemDoDia(pagar(['en','in']), '2027-01-10').contaId, 'cv'));
+test('aviso repetido por ChatGPT e app conta uma vez', () => { const c = m.marcarPaga(pagar(['en']), 'en', '2027-01-09', 'chatgpt'); a.equal(c[0].pagaEm, '2027-01-06'); a.equal(c[0].origem, 'app'); });
+test('desfazer reabre', () => a.equal(m.mensagemDoDia(m.desfazer(pagar(['en']), 'en'), '2027-01-06').contaId, 'en'));
+test('comprovante só em conta paga', () => { a.throws(() => m.anexarComprovante(C(), 'en', 'x')); a.equal(m.anexarComprovante(pagar(['en']), 'en', 'x')[0].comprovante, 'x'); });
+test('dinheiro curto igual ao desenho', () => { const d = m.dividir(C(), '2027-01-15', 100000); a.deepEqual([d.total, d.falta, d.sobra], [168000, 68000, 7000]); a.deepEqual(d.cobre.map(c=>c.id), ['en','es']); a.deepEqual(d.fora.map(c=>c.id).sort(), ['cv','in']); a.equal(d.negociar.id, 'cv'); });
+test('dados errados são recusados', () => { a.throws(() => m.dias('2027-02-30','2027-03-01')); a.throws(() => m.brl(-1)); a.throws(() => m.brl(1.5)); a.throws(() => m.marcarPaga(C(), 'zz', '2027-01-06')); });
+test('sem contas', () => { a.equal(m.mensagemDoDia([], '2027-01-05'), null); a.equal(m.mensagemDoDia([], '2027-01-03').tipo, 'tudo_em_dia'); });
+test('virada de ano e centavos', () => { a.equal(m.dias('2026-12-31','2027-01-01'), 1); a.equal(m.brl(123456705), 'R$\u00a01.234.567,05'); });
