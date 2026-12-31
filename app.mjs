@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=12'; import { criarApi, SemSessao } from './api.mjs?v=12';
-import * as R from './cobranca.mjs?v=12';
+import { config } from './config.mjs?v=13'; import { criarApi, SemSessao } from './api.mjs?v=13';
+import * as R from './cobranca.mjs?v=13';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, edita = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
