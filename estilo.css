@@ -31,3 +31,4 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 nav button{padding:8px 6px}
 .filtros{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:2px 20px;scrollbar-width:none}.filtros::-webkit-scrollbar{display:none}.filtros button{flex:none;min-height:44px;border-radius:22px;padding:8px 16px;font-weight:400;background:#fff;border:1px solid var(--anel)}.filtros button[aria-pressed=true]{background:var(--texto);color:#fff;border-color:var(--texto);font-weight:600}
 .abertas>.linha{border-bottom:1px solid var(--trilho);padding:10px 0}
+.espera{cursor:pointer}.escolher{display:flex;flex-direction:column;align-items:flex-start;min-height:48px;justify-content:center;padding:0;background:none;color:inherit;font-weight:400;text-align:left;border-radius:6px}.dica{font-weight:400;font-size:15px}.caminho>.espera{padding-top:4px;padding-bottom:4px}
