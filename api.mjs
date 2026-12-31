@@ -29,7 +29,7 @@ export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = l
     let r = await post('/rest/v1/rpc/' + nome, corpo, await token());
     if (r.status === 401) r = await post('/rest/v1/rpc/' + nome, corpo, await token(true));
     if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || 'A base não respondeu.');
-    return r.json();
+    return r.status === 204 ? null : r.json();
   }
   async function aviso(corpo) {
     const chama = async (f) => post('/functions/v1/aviso', corpo, await token(f));
@@ -42,7 +42,8 @@ export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = l
     async pedirCodigo(email) { const r = await post('/auth/v1/otp', { email, create_user: false }); if (!r.ok) throw Error(r.status === 429 ? 'Muitos pedidos seguidos. Espere um pouco e tente de novo.' : 'Não consegui enviar o código. Confira o e-mail.'); },
     async confirmar(email, texto) { const a = lerAcesso(texto); if (!a) throw Error('Não reconheci. Cole o código ou o link inteiro do e-mail.'); const r = await post('/auth/v1/verify', a.token_hash ? a : { type: 'email', email, token: a.token }); if (!r.ok) throw Error('Código ou link vencido, ou já usado. Peça outro.'); salvar(await r.json()); },
     async sair() { const t = s?.access_token; salvar(null); if (t) await post('/auth/v1/logout?scope=local', {}, t).catch(() => {}); },
-    espacos: () => rpc('financeiro_espacos'), futuro: (w) => rpc('app_futuro', { p_workspace: w }), painel: (w) => rpc('app_painel', { p_workspace: w }),
+    espacos: () => rpc('financeiro_espacos'), resumo: (w) => rpc('app_resumo', { p_workspace: w }), renda: (w, c) => rpc('app_renda', { p_workspace: w, p_centavos: c }), analiseFeita: (w, a, f) => rpc('app_analise_feita', { p_workspace: w, p_analise: a, p_feita: f }),
+    futuro: (w) => rpc('app_futuro', { p_workspace: w }), painel: (w) => rpc('app_painel', { p_workspace: w }),
     pagar: (w, c) => rpc('app_marcar_pago', { p_workspace: w, p_conta: c }), preencher: (w, c, centavos, vence) => rpc('app_preencher', { p_workspace: w, p_conta: c, p_centavos: centavos, p_vence: vence }),
     desfazer: (w, c) => rpc('app_desfazer_pago', { p_workspace: w, p_conta: c }),
   };

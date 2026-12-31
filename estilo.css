@@ -32,3 +32,7 @@ nav button{padding:8px 6px}
 .filtros{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:2px 20px;scrollbar-width:none}.filtros::-webkit-scrollbar{display:none}.filtros button{flex:none;min-height:44px;border-radius:22px;padding:8px 16px;font-weight:400;background:#fff;border:1px solid var(--anel)}.filtros button[aria-pressed=true]{background:var(--texto);color:#fff;border-color:var(--texto);font-weight:600}
 .abertas>.linha{border-bottom:1px solid var(--trilho);padding:10px 0}
 .espera{cursor:pointer}.escolher{display:flex;flex-direction:column;align-items:flex-start;min-height:48px;justify-content:center;padding:0;background:none;color:inherit;font-weight:400;text-align:left;border-radius:6px}.dica{font-weight:400;font-size:15px}.caminho>.espera{padding-top:4px;padding-bottom:4px}
+.medidor{height:14px;border-radius:7px;background:var(--trilho);overflow:hidden}.cheio{height:100%;background:var(--pago);border-radius:7px}.item{display:flex;flex-direction:column;gap:5px;padding:7px 0}
+.fazer{background:var(--agora);color:#fff;border:0}.fazer .principal{background:#fff;color:var(--acao)}.fazer h2{font-size:22px;line-height:1.25}.feito.cartao{background:#e3f2e8;border:0;color:#1c5533}.feito .leve{color:inherit}
+.cartao .meses details:last-child{border-bottom:0}.meses details>p,.meses details>ul{margin:0;padding:0 0 6px}.meses details>ul{padding-left:20px}.meses details>.item{padding:7px 0}.meses details>.cartao{margin-bottom:10px}
+nav{padding-left:10px;padding-right:10px;gap:4px}nav button{padding:8px 2px}
