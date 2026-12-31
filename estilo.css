@@ -36,3 +36,4 @@ nav button{padding:8px 6px}
 .fazer{background:var(--agora);color:#fff;border:0}.fazer .principal{background:#fff;color:var(--acao)}.fazer h2{font-size:22px;line-height:1.25}.feito.cartao{background:#e3f2e8;border:0;color:#1c5533}.feito .leve{color:inherit}
 .cartao .meses details:last-child{border-bottom:0}.meses details>p,.meses details>ul{margin:0;padding:0 0 6px}.meses details>ul{padding-left:20px}.meses details>.item{padding:7px 0}.meses details>.cartao{margin-bottom:10px}
 nav{padding-left:10px;padding-right:10px;gap:4px}nav button{padding:8px 2px}
+.meses details>.item{padding-left:14px}
