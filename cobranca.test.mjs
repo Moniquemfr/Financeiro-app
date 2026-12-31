@@ -42,3 +42,10 @@ test('parcelas futuras: soma por mês, última parcela e mês do alívio', () =>
   a.equal(m.mesTexto('2028-01'), 'janeiro de 2028');
   a.equal(m.resumoFuturo({ inicio: '2027-12', series: [] }).alivio, null);
 });
+test('parcelas por cartão: soma e número de cada parcela', () => {
+  const r = m.resumoFuturo({ inicio: '2027-01', series: [
+    { grupo: 'cartao', cartao: 'X', nome: 'A', ate: '2027-02', total: 10, faltam: 2, meses: { '2027-01': 100, '2027-02': 100 } },
+    { grupo: 'cartao', cartao: 'Y', nome: 'B', ate: '2027-01', total: 3, faltam: 1, meses: { '2027-01': 900 } } ] });
+  a.deepEqual(r.cartoes, [{ nome: 'Y', agora: 900 }, { nome: 'X', agora: 100 }]);
+  a.equal(r.meses[0].itens.find((i) => i.nome === 'A').numero, 9); a.equal(r.meses[1].itens[0].numero, 10); a.equal(r.meses[0].itens.find((i) => i.nome === 'B').numero, 3);
+});

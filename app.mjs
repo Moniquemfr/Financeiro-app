@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=14'; import { criarApi, SemSessao } from './api.mjs?v=14';
-import * as R from './cobranca.mjs?v=14';
+import { config } from './config.mjs?v=15'; import { criarApi, SemSessao } from './api.mjs?v=15';
+import * as R from './cobranca.mjs?v=15';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, edita = null, futuro = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -126,25 +126,32 @@ function dividas() {
     el('div', { class: 'dividas' }, l.map((d, i) => { const barra = custos[i] && el('div', { class: 'barra' }); if (barra) barra.style.width = `${Math.max(3, custos[i] / maior * 100)}%`;
       return el('section', { class: d === topo && !dados.dividasNota ? 'divida comece' : 'divida' }, linha(el('h3', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), barra, el('p', { class: 'cinza' }, custos[i] ? `Cerca de ${R.brl(custos[i])} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : d.juroMes === 0 ? 'Sem juros' : 'Juro a confirmar'), d.observacao && el('p', { class: 'cinza' }, d.observacao), d === topo && l.length > 1 && el('p', {}, el('strong', {}, dados.dividasNota ? 'Tem o juro mais alto entre estas.' : 'Comece por esta: tem o juro mais alto.'))); }))];
 }
-const GRUPOS = { cartao: 'Compras no cartão', acordo: 'Acordos', consorcio: 'Consórcios', salario: 'Já sai do salário' };
+const GRUPOS = { acordo: 'Acordos', consorcio: 'Consórcios', salario: 'Já sai do salário' };
+let filtro = null;
 function parcelas() {
   if (!futuro) return [el('h1', {}, 'Parcelas futuras'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verFuturo), 'forte')];
-  const l = futuro.series, r = R.resumoFuturo(futuro), p = r.meses[0], maior = Math.max(...r.meses.map((x) => x.total)), nome = (m) => R.mesTexto(m).split(' ')[0];
+  const l = futuro.series, geral = R.resumoFuturo(futuro), FORA = 'Fora do cartão', nome = (m) => R.mesTexto(m).split(' ')[0];
   if (!l.length) return [el('h1', {}, 'Parcelas futuras'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma parcela anotada para os próximos meses.')];
+  const opcoes = [null, ...geral.cartoes.map((c) => c.nome), l.some((s) => !s.cartao && s.grupo !== 'salario') && FORA].filter((x) => x !== false); if (!opcoes.includes(filtro)) filtro = null;
+  const vista = !filtro ? l : l.filter((s) => filtro === FORA ? !s.cartao && s.grupo !== 'salario' : s.cartao === filtro), r = filtro ? R.resumoFuturo({ ...futuro, series: vista }) : geral;
+  const p = r.meses[0], maior = Math.max(1, ...r.meses.map((x) => x.total)), fim = vista.reduce((a, s) => s.ate > a ? s.ate : a, ''), acaba = filtro && r.meses.find((x) => x.total === 0);
+  const item = (s) => linha(s.nome, R.brl(s.valor), [`${s.faltam === 1 ? 'Falta 1' : `Faltam ${s.faltam}`}, até ${R.mesTexto(s.ate)}`, s.final && !s.cartao.includes(s.final) && `cartão final ${s.final}`].filter(Boolean).join(', '));
+  const grupo = (titulo, d) => d.length > 0 && el('details', {}, el('summary', {}, linha(titulo, R.brl(d.reduce((t, s) => t + (s.meses[p.mes] ?? 0), 0)), `${d.length} ${d.length === 1 ? 'item' : 'itens'}, em ${nome(p.mes)}`)), d.map(item));
   return [el('h1', {}, 'Parcelas futuras'), aviso(),
-    el('div', {}, el('p', { class: 'cinza' }, `Em ${R.mesTexto(p.mes)}`), el('div', { class: 'grande' }, R.brl(p.total))),
-    r.alivio && el('p', { class: 'faixa' }, `Em ${R.mesTexto(r.alivio.mes)} cai para `, el('strong', {}, R.brl(r.alivio.total)), `: são ${R.brl(p.total - r.alivio.total)} a menos por mês, se não entrar compra nova.`),
+    el('div', { class: 'filtros', role: 'group', 'aria-label': 'Ver por cartão' }, opcoes.map((o) => { const b = el('button', { type: 'button', onclick: () => { const x = document.querySelector('.filtros').scrollLeft; filtro = o; desenhar(); document.querySelector('.filtros').scrollLeft = x; } }, o ?? 'Tudo'); b.setAttribute('aria-pressed', String(o === filtro)); return b; })),
+    el('div', {}, el('p', { class: 'cinza' }, `${filtro ? `${filtro}, em` : 'Em'} ${R.mesTexto(p.mes)}`), el('div', { class: 'grande' }, R.brl(p.total)), filtro && filtro !== FORA && el('p', { class: 'cinza' }, `Só as parcelas. Última em ${R.mesTexto(fim)}.`)),
+    acaba ? el('p', { class: 'faixa' }, 'As parcelas acabam: em ', el('strong', {}, R.mesTexto(acaba.mes)), ' não tem mais nenhuma, se não entrar compra nova.')
+      : r.alivio && el('p', { class: 'faixa' }, `Em ${R.mesTexto(r.alivio.mes)} cai para `, el('strong', {}, R.brl(r.alivio.total)), `: são ${R.brl(p.total - r.alivio.total)} a menos por mês, se não entrar compra nova.`),
     el('h2', {}, 'Mês a mês'), el('p', { class: 'cinza' }, 'Toque no mês para ver o que tem dentro.'),
-    el('div', { class: 'meses' }, r.meses.map((x) => { const barra = el('div', { class: 'barra' }); barra.style.width = `${x.total ? Math.max(3, x.total / maior * 100) : 0}%`;
-      return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || x === p ? R.mesTexto(x.mes) : nome(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), i.ultima && 'Última parcela'))); })),
+    el('div', { class: 'meses' }, r.meses.filter((x) => x.total || !filtro).map((x) => { const barra = el('div', { class: 'barra' }); barra.style.width = `${x.total ? Math.max(3, x.total / maior * 100) : 0}%`;
+      return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || x === p ? R.mesTexto(x.mes) : nome(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), [i.numero && `${i.numero} de ${i.total}`, i.ultima && 'última parcela'].filter(Boolean).join(', ')))); })),
     el('h2', {}, 'Quando cada uma termina'),
-    el('div', { class: 'meses' }, Object.entries(GRUPOS).map(([g, titulo]) => { const d = l.filter((s) => s.grupo === g); if (!d.length) return null;
-      return el('details', {}, el('summary', {}, linha(titulo, R.brl(d.reduce((s, x) => s + (x.meses[p.mes] ?? 0), 0)), `${d.length} ${d.length === 1 ? 'item' : 'itens'}, em ${nome(p.mes)}`)), d.map((s) => linha(s.nome, R.brl(s.valor), `${s.faltam === 1 ? 'Falta 1' : `Faltam ${s.faltam}`}, até ${R.mesTexto(s.ate)}`))); })),
-    r.salario > 0 && el('p', { class: 'cinza' }, `O que já sai do salário (${R.brl(r.salario)} por mês) não está somado no mês a mês.`),
-    el('p', { class: 'cinza' }, 'Só entram parcelas já anotadas. Compra nova parcelada aumenta estes valores. Consórcio pode ter reajuste.')];
+    filtro ? el('div', { class: 'meses abertas' }, vista.map(item)) : el('div', { class: 'meses' }, geral.cartoes.map((c) => grupo(c.nome, l.filter((s) => s.cartao === c.nome))), Object.entries(GRUPOS).map(([g, t]) => grupo(t, l.filter((s) => s.grupo === g)))),
+    !filtro && r.salario > 0 && el('p', { class: 'cinza' }, `O que já sai do salário (${R.brl(r.salario)} por mês) não está somado no mês a mês.`),
+    el('p', { class: 'cinza' }, `Só entram parcelas já anotadas. Compra nova parcelada aumenta estes valores.${!filtro || filtro === FORA ? ' Consórcio pode ter reajuste.' : ''}`)];
 }
 const verFuturo = async () => { if (espaco) futuro = await api.futuro(espaco.id); };
-async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = null; aba = 'contas'; entrar(); }
+async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = null; aba = 'contas'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = null; erro = ''; desenhar(); scrollTo(0, 0); if (aba === 'parcelas') tentar(verFuturo); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto && !edita) tentar(carregar); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => { recado = `Os avisos pararam na etapa “preparar o navegador”. Detalhe: ${e.name}: ${e.message}`; });

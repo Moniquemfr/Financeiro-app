@@ -53,10 +53,11 @@ export const mesTexto = (m) => `${MES[Number(m.slice(5)) - 1]} de ${m.slice(0, 4
 export function resumoFuturo({ inicio, series }) {
   const pagas = series.filter((s) => s.grupo !== 'salario'), [a, m] = inicio.split('-').map(Number);
   const meses = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(a, m - 1 + i, 1)).toISOString().slice(0, 7)).map((mes) => {
-    const itens = pagas.filter((s) => s.meses[mes]).map((s) => ({ nome: s.nome, centavos: s.meses[mes], ultima: s.ate === mes })).sort((x, y) => y.ultima - x.ultima || y.centavos - x.centavos);
+    const itens = pagas.filter((s) => s.meses[mes]).map((s) => ({ nome: s.nome, centavos: s.meses[mes], ultima: s.ate === mes, numero: s.total ? s.total - s.faltam + 1 + Object.keys(s.meses).filter((x) => x < mes).length : null, total: s.total })).sort((x, y) => y.ultima - x.ultima || y.centavos - x.centavos);
     return { mes, itens, total: itens.reduce((s, x) => s + x.centavos, 0) };
   });
   const de = meses[0], menor = Math.min(...meses.map((x) => x.total));
   const alivio = de.total > menor ? meses.find((x) => x.total <= de.total / 2) ?? meses.find((x) => x.total === menor) : null;
-  return { meses, alivio, salario: series.filter((s) => s.grupo === 'salario').reduce((s, x) => s + (x.meses[inicio] ?? 0), 0) };
+  const cartoes = [...new Set(series.filter((s) => s.cartao).map((s) => s.cartao))].map((nome) => ({ nome, agora: series.filter((s) => s.cartao === nome).reduce((t, s) => t + (s.meses[inicio] ?? 0), 0) })).sort((x, y) => y.agora - x.agora);
+  return { meses, alivio, cartoes, salario: series.filter((s) => s.grupo === 'salario').reduce((s, x) => s + (x.meses[inicio] ?? 0), 0) };
 }
