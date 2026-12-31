@@ -1,4 +1,4 @@
-# Quita
+# Finanças
 
 App pessoal de contas a pagar. Aqui fica só o código: nenhum dado financeiro é guardado neste repositório.
 

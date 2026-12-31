@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=7'; import { criarApi, SemSessao } from './api.mjs?v=7';
-import * as R from './cobranca.mjs?v=7';
+import { config } from './config.mjs?v=8'; import { criarApi, SemSessao } from './api.mjs?v=8';
+import * as R from './cobranca.mjs?v=8';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -16,7 +16,7 @@ const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dado
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
-  mostrar(el('h1', {}, 'Quita'), el('p', { class: 'cinza' }, pediu ? `${email ? `Abra o e-mail enviado para ${email}. ` : ''}Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
+  mostrar(el('h1', {}, 'Finanças'), el('p', { class: 'cinza' }, pediu ? `${email ? `Abra o e-mail enviado para ${email}. ` : ''}Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
     el('label', {}, pediu ? 'Código ou link' : 'E-mail', campo),
     botao(pediu ? 'Entrar' : 'Receber e-mail', async () => {
       erro = ''; const v = campo.value.trim(); if (!v) return campo.focus();
@@ -26,7 +26,7 @@ function entrar(pediu = false) {
 }
 
 function desenhar() {
-  if (!dados) return mostrar(el('h1', {}, 'Quita'), aviso(), botao('Tentar de novo', () => tentar(carregar), 'forte'));
+  if (!dados) return mostrar(el('h1', {}, 'Finanças'), aviso(), botao('Tentar de novo', () => tentar(carregar), 'forte'));
   if (!espaco) return mostrar(el('h1', {}, 'Nenhuma conta por aqui'), el('p', { class: 'cinza' }, 'Este e-mail não está ligado a nenhum espaço financeiro.'), botao('Sair', sair, 'leve'));
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
   if (aba === 'dividas') return mostrar(teste, dividas()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, contas());
@@ -39,7 +39,7 @@ function contas() {
   const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; await carregar(); scrollTo(0, 0); }), c.codigo ? 'contorno' : 'principal');
     return [c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
       botao('O dinheiro não dá', () => { curto = { valor: null, primeiro: [] }; desenhar(); scrollTo(0, 0); }, 'leve')]; };
-  return [el('div', { class: 'topo' }, el('h1', {}, 'Quita'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
+  return [el('div', { class: 'topo' }, el('h1', {}, 'Finanças'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
     el('ol', { class: 'caminho' },
       n > 3 && parada('paga', `Mais ${n - 3} ${n === 4 ? 'conta' : 'contas'}`, n === 4 ? 'Paga' : 'Pagas'), pagas.slice(-3).map((x) => parada('paga', x.nome, 'Paga')),
