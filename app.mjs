@@ -1,7 +1,7 @@
-import { config } from './config.mjs?v=9'; import { criarApi, SemSessao } from './api.mjs?v=9';
-import * as R from './cobranca.mjs?v=9';
+import { config } from './config.mjs?v=10'; import { criarApi, SemSessao } from './api.mjs?v=10';
+import * as R from './cobranca.mjs?v=10';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
-let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
+let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, edita = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const maius = (s) => s[0].toUpperCase() + s.slice(1);
 function rotulo(b, t) { b.setAttribute('aria-label', t); return b; }
@@ -29,27 +29,39 @@ function desenhar() {
   if (!dados) return mostrar(el('h1', {}, 'Finanças'), aviso(), botao('Tentar de novo', () => tentar(carregar), 'forte'));
   if (!espaco) return mostrar(el('h1', {}, 'Nenhuma conta por aqui'), el('p', { class: 'cinza' }, 'Este e-mail não está ligado a nenhum espaço financeiro.'), botao('Sair', sair, 'leve'));
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
-  if (aba === 'dividas') return mostrar(teste, dividas()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, contas());
+  if (aba === 'dividas') return mostrar(teste, dividas()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, contas());
 }
 // Cada cor tem uma função: azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
+const lerValor = (t) => { const n = Math.round(Number(t.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100); return t.trim() && Number.isSafeInteger(n) && n >= 0 ? n : null; };
+const abrir = (c) => { edita = c; erro = ''; desenhar(); scrollTo(0, 0); };
+const lapis = (c, texto) => rotulo(botao(texto, () => abrir(c), 'leve curto'), `${texto}: ${c.nome}`);
+function preencher() {
+  const c = edita, v = el('input', { id: 'valorConta', inputMode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: c.rascunho?.valor ?? (c.centavos == null ? '' : R.brl(c.centavos).replace(/[^\d.,]/g, '')) }), d = el('input', { id: 'venceConta', type: 'date', value: c.rascunho?.vence ?? c.vence ?? '' });
+  const sairDaqui = () => { edita = null; erro = ''; desenhar(); };
+  return [el('h1', {}, c.nome), aviso(), el('label', {}, 'Valor', v), el('label', {}, 'Vence em', d),
+    botao('Salvar', async () => { const n = lerValor(v.value); c.rascunho = { valor: v.value, vence: d.value };
+      if (!n) { erro = 'Escreva o valor, como 276,42.'; return desenhar(); } if (!d.value) { erro = 'Escolha o dia do vencimento.'; return desenhar(); }
+      await tentar(async () => { await api.preencher(espaco.id, c.id, n, d.value); edita = null; await carregar(); }); }, 'forte'), botao('Voltar', sairDaqui, 'leve')];
+}
 const quanto = (x) => x.centavos == null ? 'A conferir' : (x.previsto ? '≈ ' : '') + R.brl(x.centavos);
 const parada = (classe, a, b, sub) => el('li', { class: classe }, linha(a, b, sub));
+const espera = (x, sub) => parada('espera', x.nome, x.editavel ? lapis(x, x.centavos == null ? 'Preencher' : quanto(x)) : quanto(x), sub);
 function contas() {
   const h = hoje(), l = R.abertas(dados.contas), urgentes = l.filter((x) => R.dias(h, x.vence) <= 1), depois = l.filter((x) => R.dias(h, x.vence) > 1), c = l[0];
   const pagas = dados.contas.filter((x) => x.pagaEm).sort((a, b) => a.vence.localeCompare(b.vence)), agora = urgentes[0], n = pagas.length, outras = l.slice(1);
-  const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; await carregar(); scrollTo(0, 0); }), c.codigo ? 'contorno' : 'principal');
-    return [c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
+  const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; await carregar(); scrollTo(0, 0); }), c.codigo || c.centavos == null ? 'contorno' : 'principal');
+    return [c.centavos == null ? botao('Preencher valor', () => abrir(c), 'principal') : c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
       botao('O dinheiro não dá', () => { curto = { valor: null, primeiro: [] }; desenhar(); scrollTo(0, 0); }, 'leve')]; };
   return [el('div', { class: 'topo' }, el('h1', {}, 'Finanças'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
     el('ol', { class: 'caminho' },
       n > 3 && parada('paga', `Mais ${n - 3} ${n === 4 ? 'conta' : 'contas'}`, n === 4 ? 'Paga' : 'Pagas'), pagas.slice(-3).map((x) => parada('paga', x.nome, 'Paga')),
-      agora ? el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes())
+      agora ? el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), c.editavel && c.centavos != null && lapis(c, 'Corrigir valor'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes())
         : el('li', { class: 'livre' }, el('h2', {}, l.length ? 'Hoje não tem nada para pagar' : 'Está tudo pago'), c && el('p', { class: 'cinza' }, `A próxima é ${c.nome}: ${R.valor(c)}, ${R.quando(c, h)}.`), c && acoes()),
-      urgentes.length > 1 && [el('li', { class: 'nota' }, 'Logo depois desta'), urgentes.slice(1).map((x) => parada('espera', x.nome, quanto(x), maius(R.quando(x, h))))],
-      (agora ? depois : outras).length > 0 && [el('li', { class: 'nota' }, agora ? `Nada mais vence até ${R.dataTexto(depois[0].vence).split(', ')[1]}` : 'Podem esperar'), (agora ? depois : outras).map((x) => parada('espera', x.nome, quanto(x), maius(R.quando(x, h).replace('vence ', ''))))]),
+      urgentes.length > 1 && [el('li', { class: 'nota' }, 'Logo depois desta'), urgentes.slice(1).map((x) => espera(x, maius(R.quando(x, h))))],
+      (agora ? depois : outras).length > 0 && [el('li', { class: 'nota' }, agora ? `Nada mais vence até ${R.dataTexto(depois[0].vence).split(', ')[1]}` : 'Podem esperar'), (agora ? depois : outras).map((x) => espera(x, maius(R.quando(x, h).replace('vence ', ''))))]),
     l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0)), [l.some((x) => x.centavos == null) && 'Sem contar o que está a conferir.', l.some((x) => x.noCartao) && 'Sem somar o que já entra no cartão.'].filter(Boolean).join(' ')),
-    dados.incompletas?.length > 0 ? el('p', { class: 'cinza' }, `Ainda sem data: ${dados.incompletas.join(', ')}.`) : dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
+    dados.semData?.length > 0 ? el('section', { class: 'cartao lista' }, el('h2', {}, 'Falta preencher'), dados.semData.map((x) => linha(x.nome, lapis(x, 'Preencher')))) : dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
     blocoAvisos(), botao('Sair', sair, 'leve')];
 }
 let avisos = 'verificando';
@@ -74,7 +86,7 @@ async function verAvisos() {
   else if (Notification.permission === 'denied') avisos = 'bloqueado';
   else if (Notification.permission !== 'granted') avisos = 'pedir';
   else { try { await inscrever(); avisos = 'ligado'; } catch (e) { avisos = 'pedir'; recado = e.message; } }
-  if (dados && !curto) desenhar();
+  if (dados && !curto && !edita) desenhar();
 }
 const testar = async () => { const r = await api.aviso({ acao: 'teste' }); if (!r.enviados) throw Error('O aviso de teste não saiu. Me conte no Claude que deu este erro.'); recado = 'Aviso de teste enviado. Ele deve aparecer em alguns segundos.'; };
 let recado = '';
@@ -93,7 +105,7 @@ function dinheiroCurto() {
   const juro = Object.fromEntries(dados.dividas.filter((d) => d.conta).map((d) => [d.conta, d.juroMes])), base = dados.contas.filter((c) => c.centavos != null && !c.noCartao).map((c) => ({ ...c, juroMes: juro[c.id] ?? 0 })), l = R.abertas(base), h = hoje();
   if (!l.length) return [el('h1', {}, 'Falta o valor das contas'), el('p', { class: 'cinza' }, 'Sem os valores não dá para fazer a conta.'), botao('Voltar', () => { curto = null; desenhar(); }, 'leve')];
   const limite = new Date(Math.max(Date.parse(h), Date.parse(l[0].vence)) + 9 * 864e5).toISOString().slice(0, 10), voltar = botao('Voltar', () => { curto = null; desenhar(); }, 'leve');
-  if (curto.valor == null) { const i = el('input', { id: 'valor', inputMode: 'decimal' }); return [el('h1', {}, 'Tudo bem'), aviso(), el('label', {}, `Quanto você tem para as contas até ${R.dataTexto(limite)}?`, i), botao('Ver o que dá para pagar', () => { const n = Math.round(Number(i.value.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100); if (!i.value.trim() || !Number.isSafeInteger(n) || n < 0) { erro = 'Escreva só o número, como 1000.'; return desenhar(); } erro = ''; curto.valor = n; desenhar(); }, 'forte'), voltar]; }
+  if (curto.valor == null) { const i = el('input', { id: 'valor', inputMode: 'decimal' }); return [el('h1', {}, 'Tudo bem'), aviso(), el('label', {}, `Quanto você tem para as contas até ${R.dataTexto(limite)}?`, i), botao('Ver o que dá para pagar', () => { const n = lerValor(i.value); if (n == null) { erro = 'Escreva só o número, como 1000.'; return desenhar(); } erro = ''; curto.valor = n; desenhar(); }, 'forte'), voltar]; }
   const d = R.dividir(base, limite, curto.valor, curto.primeiro), n = d.negociar;
   return [el('h1', {}, d.falta ? `Faltam ${R.brl(d.falta)}` : 'Dá para pagar tudo'), el('p', { class: 'cinza' }, `As contas até ${R.dataTexto(limite)} somam ${R.brl(d.total)}.`),
     d.cobre.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'O dinheiro cobre'), d.cobre.map((c) => linha(c.nome, R.brl(c.centavos), c.essencial ? 'Essencial' : null)), linha('Sobram', R.brl(d.sobra))),
@@ -112,8 +124,8 @@ function dividas() {
     el('div', { class: 'dividas' }, l.map((d, i) => { const barra = custos[i] && el('div', { class: 'barra' }); if (barra) barra.style.width = `${Math.max(3, custos[i] / maior * 100)}%`;
       return el('section', { class: d === topo ? 'divida comece' : 'divida' }, linha(el('h3', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), barra, el('p', { class: 'cinza' }, custos[i] ? `Cerca de ${R.brl(custos[i])} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : d.juroMes === 0 ? 'Sem juros' : 'Juro a confirmar'), d.observacao && el('p', { class: 'cinza' }, d.observacao), d === topo && l.length > 1 && el('p', {}, el('strong', {}, 'Comece por esta: tem o juro mais alto.'))); }))];
 }
-async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = null; aba = 'contas'; entrar(); }
-menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = null; erro = ''; desenhar(); scrollTo(0, 0); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto) tentar(carregar); });
+async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = null; aba = 'contas'; entrar(); }
+menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = null; erro = ''; desenhar(); scrollTo(0, 0); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto && !edita) tentar(carregar); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => { recado = `Os avisos pararam na etapa “preparar o navegador”. Detalhe: ${e.name}: ${e.message}`; });
 api.entrou() ? tentar(carregar) : entrar();
