@@ -1,7 +1,7 @@
-import { config } from './config.mjs?v=18'; import { criarApi, SemSessao } from './api.mjs?v=18';
-import * as R from './cobranca.mjs?v=18';
+import { config } from './config.mjs?v=19'; import { criarApi, SemSessao } from './api.mjs?v=19';
+import * as R from './cobranca.mjs?v=19';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
-let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, renda = false, email = '';
+let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, renda = false, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const maius = (s) => s[0].toUpperCase() + s.slice(1);
 function rotulo(b, t) { b.setAttribute('aria-label', t); return b; }
@@ -12,7 +12,7 @@ const mostrar = (...n) => { tela.replaceChildren(...n.flat(Infinity).filter(Bool
 const aviso = () => erro && el('p', { class: 'erro', role: 'alert' }, erro);
 
 async function tentar(f) { erro = ''; try { await f(); } catch (e) { if (e instanceof SemSessao) { dados = null; erro = e.message; return entrar(); } erro = e instanceof TypeError ? 'Sem internet agora. Nada foi alterado.' : e.message; } desenhar(); }
-const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
+const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (aba === 'painel') await verPainel(); if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
@@ -55,7 +55,7 @@ function contas() {
   const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; escolhida = null; await carregar(); scrollTo(0, 0); }), c.codigo || c.centavos == null ? 'contorno' : 'principal');
     return [c.centavos == null ? botao('Preencher valor', () => abrir(c), 'principal') : c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
       botao('O dinheiro não dá', () => { curto = { valor: null, primeiro: [] }; desenhar(); scrollTo(0, 0); }, 'leve')]; };
-  return [el('div', { class: 'topo' }, el('h1', {}, 'Finanças'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
+  return [el('div', { class: 'topo' }, el('h1', {}, 'Meu mês'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
     el('ol', { class: 'caminho' },
       pagas.map((x) => parada('paga', x.nome, x.centavos == null ? 'Paga' : R.brl(x.centavos), 'Paga')),
@@ -158,22 +158,28 @@ const verFuturo = async () => { if (espaco) futuro = await api.futuro(espaco.id)
 const verPainel = async () => { if (espaco) [resumo, futuro] = await Promise.all([api.resumo(espaco.id), api.futuro(espaco.id)]); };
 const medidor = (parte, todo, rotuloTexto) => { const b = el('div', { class: 'cheio' }), v = todo > 0 ? Math.min(100, Math.round(parte / todo * 100)) : 0; b.style.width = `${v}%`; return el('div', { class: 'medidor', role: 'img', 'aria-label': `${rotuloTexto}: ${v}%` }, b); };
 const grafico = (g) => { const maior = Math.max(1, ...g.barras.map((b) => b.centavos)); return el('details', {}, el('summary', {}, linha(g.titulo, '')), g.barras.map((b) => { const x = el('div', { class: 'barra' }); x.style.width = `${Math.max(b.centavos ? 3 : 0, b.centavos / maior * 100)}%`; return el('div', { class: 'item' }, linha(b.nome, R.brl(b.centavos)), x); })); };
-function analise(a, atual) {
+// Conta vencendo tem a vez do azul; nesse caso a sugestão da análise fica neutra.
+function urgente() {
+  const h = hoje(), u = R.abertas(dados.contas).filter((x) => R.dias(h, x.vence) <= 1), c = u[0];
+  return c && el('section', { class: 'cartao fazer' }, el('p', { class: 'pequeno' }, u.length === 1 ? 'Conta para pagar' : `${u.length} contas para pagar. A primeira:`), el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, maius(R.valor(c))), botao('Ver e pagar', () => { aba = 'contas'; escolhida = null; desenhar(); scrollTo(0, 0); }, 'principal'));
+}
+function analise(a, atual, neutra) {
   const c = a.conteudo, paga = !!c.acao.conta && dados.contas.some((x) => x.id === c.acao.conta && x.pagaEm), feita = a.feita || paga, idade = R.dias(a.em, hoje());
-  return [atual && el('section', { class: feita ? 'cartao feito' : idade > 35 ? 'cartao' : 'cartao fazer' }, el('p', { class: 'pequeno' }, feita ? 'Feito' : idade > 35 ? 'Sugestão antiga, confira antes' : 'Uma coisa para fazer'), el('h2', {}, c.acao.texto), !feita && c.acao.porque && el('p', {}, c.acao.porque),
+  return [atual && el('section', { class: feita ? 'cartao feito' : idade > 35 || neutra ? 'cartao' : 'cartao fazer' }, el('p', { class: 'pequeno' }, feita ? 'Feito' : idade > 35 ? 'Sugestão antiga, confira antes' : 'Uma coisa para fazer'), el('h2', {}, c.acao.texto), !feita && c.acao.porque && el('p', {}, c.acao.porque),
       !paga && botao(a.feita ? 'Desfazer' : 'Já fiz', () => tentar(async () => { await api.analiseFeita(espaco.id, a.id, !a.feita); await verPainel(); }), a.feita ? 'leve' : 'principal')),
     el('section', { class: 'cartao' }, el('p', { class: 'cinza pequeno' }, `Análise de ${R.dataTexto(a.em).split(', ')[1]}, feita pelo ${{ claude: 'Claude', chatgpt: 'ChatGPT', dot: 'Dot' }[a.origem]}`), el('h2', {}, c.titulo), el('p', {}, c.resumo),
       el('div', { class: 'meses' }, c.pontos.map((p) => el('details', {}, el('summary', {}, linha(p.titulo, '')), el('p', { class: 'cinza' }, p.texto))), (c.graficos ?? []).map(grafico), c.faltou?.length > 0 && el('details', {}, el('summary', {}, linha('O que faltou nesta análise', '')), el('ul', { class: 'cinza' }, c.faltou.map((f) => el('li', {}, f))))))];
 }
 function painel() {
-  if (!resumo) return [el('h1', {}, 'Painel'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verPainel), 'forte')];
+  if (!resumo) return [el('h1', {}, 'Finanças'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verPainel), 'forte')];
   const r = resumo, mes = R.mesTexto(r.mes).split(' ')[0], [a, ...antigas] = r.analises, sobra = r.renda && r.renda - r.total, acabam = futuro.series.filter((s) => s.cartao && s.ate === r.mes);
   if (renda) { const i = el('input', { id: 'renda', inputMode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: r.renda ? R.brl(r.renda).replace(/[^\d.,]/g, '') : '' }); return [el('h1', {}, 'Quanto entra por mês'), el('p', { class: 'cinza' }, 'O que cai na sua conta, já sem os consignados.'), aviso(), el('label', {}, 'Valor', i),
     botao('Salvar', async () => { const n = lerValor(i.value); if (!n) { erro = 'Escreva o valor, como 8000.'; return desenhar(); } await tentar(async () => { await api.renda(espaco.id, n); renda = false; await verPainel(); }); }, 'forte'), botao('Voltar', () => { renda = false; erro = ''; desenhar(); }, 'leve')]; }
-  return [el('h1', {}, 'Painel'), aviso(),
+  const agora = urgente();
+  return [el('h1', {}, 'Finanças'), aviso(), agora,
     el('section', { class: 'cartao' }, el('p', { class: 'cinza' }, `Contas de ${mes}: já pago`), el('div', { class: 'grande' }, `${r.total ? Math.round(r.pago / r.total * 100) : 0}%`), medidor(r.pago, r.total, 'Contas pagas'),
       linha('Pago', R.brl(r.pago), `${r.npagas} de ${r.n} contas`), linha('Falta', R.brl(r.total - r.pago), r.semValor > 0 && `Mais ${r.semValor} sem valor ou sem data`)),
-    a && analise(a, true),
+    a && analise(a, true, !!agora),
     el('section', { class: 'cartao' }, r.renda ? [el('p', { class: 'cinza' }, sobra >= 0 ? `Sobra de ${mes}, depois das contas` : `Em ${mes}, as contas passam da renda em`), el('div', { class: 'grande' }, R.brl(Math.abs(sobra))), el('p', { class: 'cinza' }, `Entram ${R.brl(r.renda)} e as contas somam ${R.brl(r.total)}. Mercado, gasolina e Pix do dia a dia não estão descontados.`), botao('Mudar quanto entra', () => { renda = true; desenhar(); scrollTo(0, 0); }, 'leve')]
       : [el('h2', {}, 'Quanto sobra no mês?'), el('p', { class: 'cinza' }, 'Falta só dizer quanto entra. O app faz a conta.'), botao('Colocar quanto entra', () => { renda = true; desenhar(); scrollTo(0, 0); })]),
     (r.progresso.length > 0 || acabam.length > 0) && el('section', { class: 'cartao' }, el('h2', {}, 'Falta pouco'), acabam.length > 0 && el('p', {}, `${acabam.length === 1 ? 'Uma compra no cartão termina' : `${acabam.length} compras no cartão terminam`} em ${mes}: `, el('strong', {}, `${R.brl(acabam.reduce((t, s) => t + s.valor, 0))} a menos por mês`), '.'),
@@ -181,7 +187,7 @@ function painel() {
     el('section', { class: 'cartao' }, el('h2', {}, a ? 'Quer uma análise nova?' : 'Peça sua primeira análise'), el('p', { class: 'cinza' }, 'Copie o pedido e cole no Claude ou no ChatGPT. Quando ele salvar, a análise aparece aqui.'), botao('Copiar pedido', async (b) => { try { await navigator.clipboard.writeText(r.pedido); b.textContent = 'Copiado. Agora cole na IA'; } catch { b.replaceWith(el('p', { class: 'cinza' }, r.pedido)); } })),
     antigas.length > 0 && [el('h2', {}, 'Análises anteriores'), el('div', { class: 'meses' }, antigas.map((x) => el('details', {}, el('summary', {}, linha(x.conteudo.titulo, '', R.dataTexto(x.em).split(', ')[1])), analise(x, false))))]];
 }
-async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = null; renda = false; aba = 'contas'; entrar(); }
+async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = null; renda = false; aba = 'painel'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); } });
 // Ao voltar para o app, troca sozinho para a versão nova. Nunca no meio de um preenchimento.
 const versao = new URL(import.meta.url).searchParams.get('v'); let vendo = false;
@@ -190,6 +196,6 @@ async function atualizar() {
   try { const h = await (await fetch('./?t=' + Date.now(), { cache: 'no-store' })).text(), nova = h.match(/app\.mjs\?v=(\d+)/)?.[1]; if (nova && Number(nova) > Number(versao) && !edita && !curto && !renda && !document.hidden) location.replace('./?v=' + nova); } catch { /* sem internet: fica na versão atual */ } finally { vendo = false; }
 }
 document.addEventListener('visibilitychange', atualizar); setInterval(atualizar, 600000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto && !edita && !renda) tentar(aba === 'painel' ? async () => { await carregar(); await verPainel(); } : carregar); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto && !edita && !renda) tentar(carregar); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => { recado = `Os avisos pararam na etapa “preparar o navegador”. Detalhe: ${e.name}: ${e.message}`; });
 api.entrou() ? tentar(carregar) : entrar();
