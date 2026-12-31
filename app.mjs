@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=6'; import { criarApi, SemSessao } from './api.mjs?v=6';
-import * as R from './cobranca.mjs?v=6';
+import { config } from './config.mjs?v=7'; import { criarApi, SemSessao } from './api.mjs?v=7';
+import * as R from './cobranca.mjs?v=7';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -16,7 +16,7 @@ const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dado
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
-  mostrar(el('h1', {}, 'Financeiro'), el('p', { class: 'cinza' }, pediu ? `${email ? `Abra o e-mail enviado para ${email}. ` : ''}Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
+  mostrar(el('h1', {}, 'Quita'), el('p', { class: 'cinza' }, pediu ? `${email ? `Abra o e-mail enviado para ${email}. ` : ''}Cole aqui o código ou o link que veio nele. Não toque no link: segure e copie.` : 'Entre com seu e-mail. Não precisa de senha.'), aviso(),
     el('label', {}, pediu ? 'Código ou link' : 'E-mail', campo),
     botao(pediu ? 'Entrar' : 'Receber e-mail', async () => {
       erro = ''; const v = campo.value.trim(); if (!v) return campo.focus();
@@ -26,20 +26,27 @@ function entrar(pediu = false) {
 }
 
 function desenhar() {
-  if (!dados) return mostrar(el('h1', {}, 'Financeiro'), aviso(), botao('Tentar de novo', () => tentar(carregar), 'forte'));
+  if (!dados) return mostrar(el('h1', {}, 'Quita'), aviso(), botao('Tentar de novo', () => tentar(carregar), 'forte'));
   if (!espaco) return mostrar(el('h1', {}, 'Nenhuma conta por aqui'), el('p', { class: 'cinza' }, 'Este e-mail não está ligado a nenhum espaço financeiro.'), botao('Sair', sair, 'leve'));
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
   if (aba === 'dividas') return mostrar(teste, dividas()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, contas());
 }
+// Cada cor tem uma função: azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
+const parada = (classe, a, b, sub) => el('li', { class: classe }, linha(a, b, sub));
 function contas() {
-  const h = hoje(), l = R.abertas(dados.contas), c = l[0], urgentes = l.filter((x) => R.dias(h, x.vence) <= 1).length;
-  return [el('div', {}, el('p', { class: 'cinza' }, maius(R.dataTexto(h))), el('h1', {}, !l.length ? 'Está tudo pago' : !urgentes ? 'Nada para pagar hoje' : urgentes === 1 ? 'Uma conta para pagar' : `${urgentes} contas para pagar`)), aviso(),
-    c && el('section', { class: 'cartao destaque' }, el('div', {}, !urgentes && el('p', { class: 'pequeno' }, 'Próxima conta'), el('h2', {}, c.nome), el('div', { class: 'grande' }, R.brl(c.centavos)), el('div', { class: 'quando' }, maius(R.quando(c, h)))),
-      botao('Já paguei', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; await carregar(); })),
-      c.codigo && botao('Copiar código para pagar', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado'; } catch { b.textContent = c.codigo; } }, 'segundo'),
-      botao('Não vou conseguir pagar', () => { curto = { valor: null, primeiro: [] }; desenhar(); }, 'segundo')),
+  const h = hoje(), l = R.abertas(dados.contas), urgentes = l.filter((x) => R.dias(h, x.vence) <= 1), depois = l.filter((x) => R.dias(h, x.vence) > 1), c = l[0];
+  const pagas = dados.contas.filter((x) => x.pagaEm).sort((a, b) => a.vence.localeCompare(b.vence)), agora = urgentes[0], n = pagas.length, outras = l.slice(1);
+  const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; await carregar(); scrollTo(0, 0); }), c.codigo ? 'contorno' : 'principal');
+    return [c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
+      botao('O dinheiro não dá', () => { curto = { valor: null, primeiro: [] }; desenhar(); scrollTo(0, 0); }, 'leve')]; };
+  return [el('div', { class: 'topo' }, el('h1', {}, 'Quita'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
-    l.length > 1 && el('section', { class: 'cartao lista' }, el('h2', {}, urgentes > 1 ? 'As outras' : 'Podem esperar'), l.slice(1).map((x) => linha(x.nome, R.brl(x.centavos), maius(R.quando(x, h))))),
+    el('ol', { class: 'caminho' },
+      n > 3 && parada('paga', `Mais ${n - 3} ${n === 4 ? 'conta' : 'contas'}`, n === 4 ? 'Paga' : 'Pagas'), pagas.slice(-3).map((x) => parada('paga', x.nome, 'Paga')),
+      agora ? el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, R.brl(c.centavos)), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes())
+        : el('li', { class: 'livre' }, el('h2', {}, l.length ? 'Hoje não tem nada para pagar' : 'Está tudo pago'), c && el('p', { class: 'cinza' }, `A próxima é ${c.nome}: ${R.brl(c.centavos)}, ${R.quando(c, h)}.`), c && acoes()),
+      urgentes.length > 1 && [el('li', { class: 'nota' }, 'Logo depois desta'), urgentes.slice(1).map((x) => parada('espera', x.nome, R.brl(x.centavos), maius(R.quando(x, h))))],
+      (agora ? depois : outras).length > 0 && [el('li', { class: 'nota' }, agora ? `Nada mais vence até ${R.dataTexto(depois[0].vence).split(', ')[1]}` : 'Podem esperar'), (agora ? depois : outras).map((x) => parada('espera', x.nome, R.brl(x.centavos), maius(R.quando(x, h).replace('vence ', ''))))]),
     l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + x.centavos, 0))),
     dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
     blocoAvisos(), botao('Sair', sair, 'leve')];
@@ -71,7 +78,7 @@ async function verAvisos() {
 const testar = async () => { const r = await api.aviso({ acao: 'teste' }); if (!r.enviados) throw Error('O aviso de teste não saiu. Me conte no Claude que deu este erro.'); recado = 'Aviso de teste enviado. Ele deve aparecer em alguns segundos.'; };
 let recado = '';
 function blocoAvisos() {
-  const t = { instalar: 'Para receber avisos no iPhone, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o app pelo ícone.', sem: 'Este navegador não recebe avisos.', bloqueado: 'Os avisos estão bloqueados. Libere nos Ajustes do aparelho, em Notificações, Financeiro.' }[avisos];
+  const t = { instalar: 'Para receber avisos no iPhone, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o app pelo ícone.', sem: 'Este navegador não recebe avisos.', bloqueado: iphone ? 'Os avisos estão bloqueados. Libere nos Ajustes do iPhone, em Notificações, no nome deste app.' : 'Os avisos estão bloqueados neste navegador. Para liberar, clique no ícone ao lado do endereço do site e permita as notificações.' }[avisos];
   if (avisos === 'verificando' || avisos === 'aguarde') return null; if (t) return el('p', { class: 'cinza' }, t);
   if (avisos === 'ligado') return el('section', { class: 'cartao' }, el('p', {}, recado || 'Avisos ligados neste aparelho, às 9h.'), botao('Mandar um aviso de teste', () => tentar(testar), 'leve'));
   return el('section', { class: 'cartao' }, el('h2', {}, 'Receber o aviso das 9h'), el('p', { class: 'cinza' }, 'Uma mensagem por dia, só quando houver conta para ver.'), recado && el('p', { class: 'erro', role: 'alert' }, recado), botao('Permitir avisos', async (b) => {
@@ -79,7 +86,7 @@ function blocoAvisos() {
     const r = await Notification.requestPermission(); if (r !== 'granted') { avisos = r === 'denied' ? 'bloqueado' : 'pedir'; recado = 'O navegador não confirmou a permissão. Tente de novo e escolha Permitir.'; return desenhar(); }
     b.textContent = 'Ligando os avisos…'; recado = '';
     await tentar(async () => { try { await inscrever(); } catch (e) { recado = e.message; return; } avisos = 'ligado'; await testar(); });
-  }, 'forte'));
+  }));
 }
 function dinheiroCurto() {
   const juro = Object.fromEntries(dados.dividas.filter((d) => d.conta).map((d) => [d.conta, d.juroMes])), base = dados.contas.map((c) => ({ ...c, juroMes: juro[c.id] ?? 0 })), l = R.abertas(base), h = hoje();
@@ -93,9 +100,15 @@ function dinheiroCurto() {
     el('p', { class: 'cinza' }, 'É uma sugestão. Quem decide é você.'), voltar];
 }
 function dividas() {
-  const l = dados.dividas, com = l.filter((d) => d.centavos != null), topo = l.find((d) => d.juroMes > 0);
-  return [el('div', {}, el('p', { class: 'cinza' }, 'Total que falta pagar'), el('h1', {}, R.brl(com.reduce((s, d) => s + d.centavos, 0))), com.length < l.length && el('p', { class: 'cinza' }, `Sem contar ${l.length - com.length} sem valor conhecido.`)), aviso(),
-    l.map((d) => el('section', { class: 'cartao' + (d === topo ? ' ouro' : '') }, linha(el('h2', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), el('p', { class: 'juro' }, d.juroMes == null ? 'Juro a confirmar' : `Juro de ${String(d.juroMes).replace('.', ',')}% ao mês${d === topo ? ', o mais alto' : ''}`), d.observacao && el('p', { class: 'cinza' }, d.observacao)))];
+  const custo = (d) => d.centavos != null && d.juroMes > 0 ? Math.round(d.centavos * d.juroMes / 100) : null;
+  const l = [...dados.dividas].sort((a, b) => (b.juroMes ?? -1) - (a.juroMes ?? -1) || (b.centavos ?? 0) - (a.centavos ?? 0)), com = l.filter((d) => d.centavos != null), sem = l.length - com.length;
+  if (!l.length) return [el('h1', {}, 'Dívidas'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma dívida anotada.')];
+  const custos = l.map(custo), maior = Math.max(...custos.map((x) => x ?? 0)), soma = custos.reduce((s, x) => s + (x ?? 0), 0), semJuro = l.filter((d) => d.juroMes == null).length, topo = l.find((d) => custo(d));
+  return [el('h1', {}, 'Dívidas'), el('div', {}, el('p', { class: 'cinza' }, 'Total que eu devo'), el('div', { class: 'grande' }, R.brl(com.reduce((s, d) => s + d.centavos, 0))), el('p', { class: 'cinza' }, `Em ${com.length} ${com.length === 1 ? 'dívida' : 'dívidas'}${sem ? `, sem contar ${sem} sem valor conhecido` : ''}`)), aviso(),
+    soma > 0 && el('p', { class: 'faixa' }, 'Os juros somam cerca de ', el('strong', {}, `${R.brl(soma)} por mês`), semJuro ? `, sem contar ${semJuro} sem juro informado.` : '.'),
+    el('h2', {}, 'Quanto cada uma custa em juros'),
+    el('div', { class: 'dividas' }, l.map((d, i) => { const barra = custos[i] && el('div', { class: 'barra' }); if (barra) barra.style.width = `${Math.max(3, custos[i] / maior * 100)}%`;
+      return el('section', { class: d === topo ? 'divida comece' : 'divida' }, linha(el('h3', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), barra, el('p', { class: 'cinza' }, custos[i] ? `Cerca de ${R.brl(custos[i])} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : d.juroMes === 0 ? 'Sem juros' : 'Juro a confirmar'), d.observacao && el('p', { class: 'cinza' }, d.observacao), d === topo && l.length > 1 && el('p', {}, el('strong', {}, 'Comece por esta: tem o juro mais alto.'))); }))];
 }
 async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = null; aba = 'contas'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = null; erro = ''; desenhar(); scrollTo(0, 0); } });
