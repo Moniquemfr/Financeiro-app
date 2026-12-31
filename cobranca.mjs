@@ -5,6 +5,7 @@ const MES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agos
 const utc = (d) => { const t = Date.parse(d + 'T00:00:00Z'); if (!/^\d{4}-\d\d-\d\d$/.test(d) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) throw Error('Data inválida: ' + d); return t; };
 export const dias = (de, ate) => (utc(ate) - utc(de)) / DIA;
 export const brl = (c) => { if (!Number.isSafeInteger(c) || c < 0) throw Error('Valor inválido'); return 'R$\u00a0' + String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+$)/g, '.') + ',' + String(c % 100).padStart(2, '0'); };
+export const valor = (c) => c.centavos == null ? 'valor a conferir' : brl(c.centavos);
 export const dataTexto = (d) => { const x = new Date(utc(d)); return `${SEMANA[x.getUTCDay()]}, ${x.getUTCDate()} de ${MES[x.getUTCMonth()]}`; };
 export const abertas = (contas) => contas.filter((c) => !c.pagaEm).sort((a, b) => a.vence.localeCompare(b.vence) || b.centavos - a.centavos || a.id.localeCompare(b.id));
 
@@ -21,13 +22,13 @@ export function mensagemDoDia(contas, hoje) {
   if (!urgentes.length) {
     if (new Date(utc(hoje)).getUTCDay() !== 0) return null;
     const p = lista[0];
-    return { tipo: 'tudo_em_dia', titulo: 'Está tudo em dia.', texto: 'Você não precisa fazer nada hoje.' + (p ? ` A próxima conta é ${p.nome}: ${brl(p.centavos)}, ${dataTexto(p.vence)}.` : '') };
+    return { tipo: 'tudo_em_dia', titulo: 'Está tudo em dia.', texto: 'Você não precisa fazer nada hoje.' + (p ? ` A próxima conta é ${p.nome}: ${valor(p)}, ${dataTexto(p.vence)}.` : '') };
   }
   const [c, ...outras] = urgentes, partes = [maiuscula(quando(c, hoje)) + '.'];
   if (dias(hoje, c.vence) < 0) partes.push('Se você já pagou, toque em “Já paguei”. Se não pagou, ainda dá para pagar. Pode haver multa.');
   if (outras.length) partes.push('Também precisa de atenção: ' + outras.map((o) => `${o.nome} (${quando(o, hoje)})`).join(', ') + '.');
   if (depois.length) partes.push(depois.length === 1 ? 'A outra conta pode esperar.' : `As outras ${depois.length} contas podem esperar.`);
-  return { tipo: 'cobranca', contaId: c.id, titulo: `${c.nome}: ${brl(c.centavos)}`, texto: partes.join(' ') };
+  return { tipo: 'cobranca', contaId: c.id, titulo: `${c.nome}: ${valor(c)}`, texto: partes.join(' ') };
 }
 
 const trocar = (contas, id, f) => { if (!contas.some((c) => c.id === id)) throw Error('Conta não encontrada'); return contas.map((c) => (c.id === id ? f(c) : c)); };
@@ -39,7 +40,7 @@ export const desfazer = (contas, id) => trocar(contas, id, ({ pagaEm, origem, co
 /** Sugestão quando falta dinheiro. Essenciais primeiro, depois juro mais alto. Não paga nem altera nada. */
 export function dividir(contas, ate, disponivel, primeiro = []) {
   brl(disponivel);
-  const l = abertas(contas).filter((c) => c.vence <= ate).sort((a, b) => (primeiro.includes(b.id) - primeiro.includes(a.id)) || (!!b.essencial - !!a.essencial) || ((b.juroMes ?? 0) - (a.juroMes ?? 0)));
+  const l = abertas(contas).filter((c) => c.vence <= ate && c.centavos != null).sort((a, b) => (primeiro.includes(b.id) - primeiro.includes(a.id)) || (!!b.essencial - !!a.essencial) || ((b.juroMes ?? 0) - (a.juroMes ?? 0)));
   let sobra = disponivel; const cobre = [], fora = [];
   for (const c of l) { if (c.centavos <= sobra) { cobre.push(c); sobra -= c.centavos; } else fora.push(c); }
   const total = l.reduce((s, c) => s + c.centavos, 0);

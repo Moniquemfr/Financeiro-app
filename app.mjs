@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=8'; import { criarApi, SemSessao } from './api.mjs?v=8';
-import * as R from './cobranca.mjs?v=8';
+import { config } from './config.mjs?v=9'; import { criarApi, SemSessao } from './api.mjs?v=9';
+import * as R from './cobranca.mjs?v=9';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -12,7 +12,7 @@ const mostrar = (...n) => { tela.replaceChildren(...n.flat(Infinity).filter(Bool
 const aviso = () => erro && el('p', { class: 'erro', role: 'alert' }, erro);
 
 async function tentar(f) { erro = ''; try { await f(); } catch (e) { if (e instanceof SemSessao) { dados = null; erro = e.message; return entrar(); } erro = e instanceof TypeError ? 'Sem internet agora. Nada foi alterado.' : e.message; } desenhar(); }
-const carregar = async () => { espaco ??= (await api.espacos())[0] ?? null; dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
+const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
@@ -32,6 +32,7 @@ function desenhar() {
   if (aba === 'dividas') return mostrar(teste, dividas()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, contas());
 }
 // Cada cor tem uma função: azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
+const quanto = (x) => x.centavos == null ? 'A conferir' : (x.previsto ? '≈ ' : '') + R.brl(x.centavos);
 const parada = (classe, a, b, sub) => el('li', { class: classe }, linha(a, b, sub));
 function contas() {
   const h = hoje(), l = R.abertas(dados.contas), urgentes = l.filter((x) => R.dias(h, x.vence) <= 1), depois = l.filter((x) => R.dias(h, x.vence) > 1), c = l[0];
@@ -43,12 +44,12 @@ function contas() {
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
     el('ol', { class: 'caminho' },
       n > 3 && parada('paga', `Mais ${n - 3} ${n === 4 ? 'conta' : 'contas'}`, n === 4 ? 'Paga' : 'Pagas'), pagas.slice(-3).map((x) => parada('paga', x.nome, 'Paga')),
-      agora ? el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, R.brl(c.centavos)), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes())
-        : el('li', { class: 'livre' }, el('h2', {}, l.length ? 'Hoje não tem nada para pagar' : 'Está tudo pago'), c && el('p', { class: 'cinza' }, `A próxima é ${c.nome}: ${R.brl(c.centavos)}, ${R.quando(c, h)}.`), c && acoes()),
-      urgentes.length > 1 && [el('li', { class: 'nota' }, 'Logo depois desta'), urgentes.slice(1).map((x) => parada('espera', x.nome, R.brl(x.centavos), maius(R.quando(x, h))))],
-      (agora ? depois : outras).length > 0 && [el('li', { class: 'nota' }, agora ? `Nada mais vence até ${R.dataTexto(depois[0].vence).split(', ')[1]}` : 'Podem esperar'), (agora ? depois : outras).map((x) => parada('espera', x.nome, R.brl(x.centavos), maius(R.quando(x, h).replace('vence ', ''))))]),
-    l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + x.centavos, 0))),
-    dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
+      agora ? el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes())
+        : el('li', { class: 'livre' }, el('h2', {}, l.length ? 'Hoje não tem nada para pagar' : 'Está tudo pago'), c && el('p', { class: 'cinza' }, `A próxima é ${c.nome}: ${R.valor(c)}, ${R.quando(c, h)}.`), c && acoes()),
+      urgentes.length > 1 && [el('li', { class: 'nota' }, 'Logo depois desta'), urgentes.slice(1).map((x) => parada('espera', x.nome, quanto(x), maius(R.quando(x, h))))],
+      (agora ? depois : outras).length > 0 && [el('li', { class: 'nota' }, agora ? `Nada mais vence até ${R.dataTexto(depois[0].vence).split(', ')[1]}` : 'Podem esperar'), (agora ? depois : outras).map((x) => parada('espera', x.nome, quanto(x), maius(R.quando(x, h).replace('vence ', ''))))]),
+    l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0)), [l.some((x) => x.centavos == null) && 'Sem contar o que está a conferir.', l.some((x) => x.noCartao) && 'Sem somar o que já entra no cartão.'].filter(Boolean).join(' ')),
+    dados.incompletas?.length > 0 ? el('p', { class: 'cinza' }, `Ainda sem data: ${dados.incompletas.join(', ')}.`) : dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
     blocoAvisos(), botao('Sair', sair, 'leve')];
 }
 let avisos = 'verificando';
@@ -89,7 +90,8 @@ function blocoAvisos() {
   }));
 }
 function dinheiroCurto() {
-  const juro = Object.fromEntries(dados.dividas.filter((d) => d.conta).map((d) => [d.conta, d.juroMes])), base = dados.contas.map((c) => ({ ...c, juroMes: juro[c.id] ?? 0 })), l = R.abertas(base), h = hoje();
+  const juro = Object.fromEntries(dados.dividas.filter((d) => d.conta).map((d) => [d.conta, d.juroMes])), base = dados.contas.filter((c) => c.centavos != null && !c.noCartao).map((c) => ({ ...c, juroMes: juro[c.id] ?? 0 })), l = R.abertas(base), h = hoje();
+  if (!l.length) return [el('h1', {}, 'Falta o valor das contas'), el('p', { class: 'cinza' }, 'Sem os valores não dá para fazer a conta.'), botao('Voltar', () => { curto = null; desenhar(); }, 'leve')];
   const limite = new Date(Math.max(Date.parse(h), Date.parse(l[0].vence)) + 9 * 864e5).toISOString().slice(0, 10), voltar = botao('Voltar', () => { curto = null; desenhar(); }, 'leve');
   if (curto.valor == null) { const i = el('input', { id: 'valor', inputMode: 'decimal' }); return [el('h1', {}, 'Tudo bem'), aviso(), el('label', {}, `Quanto você tem para as contas até ${R.dataTexto(limite)}?`, i), botao('Ver o que dá para pagar', () => { const n = Math.round(Number(i.value.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100); if (!i.value.trim() || !Number.isSafeInteger(n) || n < 0) { erro = 'Escreva só o número, como 1000.'; return desenhar(); } erro = ''; curto.valor = n; desenhar(); }, 'forte'), voltar]; }
   const d = R.dividir(base, limite, curto.valor, curto.primeiro), n = d.negociar;
@@ -104,9 +106,9 @@ function dividas() {
   const l = [...dados.dividas].sort((a, b) => (b.juroMes ?? -1) - (a.juroMes ?? -1) || (b.centavos ?? 0) - (a.centavos ?? 0)), com = l.filter((d) => d.centavos != null), sem = l.length - com.length;
   if (!l.length) return [el('h1', {}, 'Dívidas'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma dívida anotada.')];
   const custos = l.map(custo), maior = Math.max(...custos.map((x) => x ?? 0)), soma = custos.reduce((s, x) => s + (x ?? 0), 0), semJuro = l.filter((d) => d.juroMes == null).length, topo = l.find((d) => custo(d));
-  return [el('h1', {}, 'Dívidas'), el('div', {}, el('p', { class: 'cinza' }, 'Total que eu devo'), el('div', { class: 'grande' }, R.brl(com.reduce((s, d) => s + d.centavos, 0))), el('p', { class: 'cinza' }, `Em ${com.length} ${com.length === 1 ? 'dívida' : 'dívidas'}${sem ? `, sem contar ${sem} sem valor conhecido` : ''}`)), aviso(),
+  return [el('h1', {}, 'Dívidas'), el('div', {}, el('p', { class: 'cinza' }, 'Total que eu devo'), el('div', { class: 'grande' }, R.brl(com.reduce((s, d) => s + d.centavos, 0))), el('p', { class: 'cinza' }, `Em ${com.length} ${com.length === 1 ? 'dívida' : 'dívidas'}${sem ? `, sem contar ${sem} sem valor conhecido` : ''}`), dados.dividasNota && el('p', { class: 'cinza pequeno' }, dados.dividasNota)), aviso(),
     soma > 0 && el('p', { class: 'faixa' }, 'Os juros somam cerca de ', el('strong', {}, `${R.brl(soma)} por mês`), semJuro ? `, sem contar ${semJuro} sem juro informado.` : '.'),
-    el('h2', {}, 'Quanto cada uma custa em juros'),
+    el('h2', {}, soma > 0 ? 'Quanto cada uma custa em juros' : 'Uma por uma'),
     el('div', { class: 'dividas' }, l.map((d, i) => { const barra = custos[i] && el('div', { class: 'barra' }); if (barra) barra.style.width = `${Math.max(3, custos[i] / maior * 100)}%`;
       return el('section', { class: d === topo ? 'divida comece' : 'divida' }, linha(el('h3', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), barra, el('p', { class: 'cinza' }, custos[i] ? `Cerca de ${R.brl(custos[i])} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : d.juroMes === 0 ? 'Sem juros' : 'Juro a confirmar'), d.observacao && el('p', { class: 'cinza' }, d.observacao), d === topo && l.length > 1 && el('p', {}, el('strong', {}, 'Comece por esta: tem o juro mais alto.'))); }))];
 }

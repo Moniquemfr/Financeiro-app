@@ -21,3 +21,8 @@ test('dinheiro curto igual ao desenho', () => { const d = m.dividir(C(), '2027-0
 test('dados errados são recusados', () => { a.throws(() => m.dias('2027-02-30','2027-03-01')); a.throws(() => m.brl(-1)); a.throws(() => m.brl(1.5)); a.throws(() => m.marcarPaga(C(), 'zz', '2027-01-06')); });
 test('sem contas', () => { a.equal(m.mensagemDoDia([], '2027-01-05'), null); a.equal(m.mensagemDoDia([], '2027-01-03').tipo, 'tudo_em_dia'); });
 test('virada de ano e centavos', () => { a.equal(m.dias('2026-12-31','2027-01-01'), 1); a.equal(m.brl(123456705), 'R$\u00a01.234.567,05'); });
+test('conta sem valor continua sendo cobrada e não quebra a divisão', async () => {
+  const c = { id: 'n', nome: 'Cartão', vence: '2027-01-04', centavos: null };
+  a.equal(m.mensagemDoDia([c], '2027-01-04').titulo, 'Cartão: valor a conferir');
+  a.equal(m.dividir([c], '2027-01-10', 1000).total, 0);
+});

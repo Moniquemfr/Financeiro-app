@@ -10,7 +10,7 @@ h1{margin:0;font-size:26px;line-height:1.2;font-weight:600}h2{margin:0;font-size
 button,input{font:inherit}button{min-height:50px;border:0;border-radius:14px;padding:8px 16px;font-weight:600;background:var(--neutro);color:var(--texto);cursor:pointer}button.forte{background:var(--acao);color:#fff}button.leve{background:none;font-weight:400;text-decoration:underline;text-underline-offset:4px;min-height:44px}button:disabled{opacity:.6}
 :focus-visible{outline:3px solid var(--texto);outline-offset:2px}.agora :focus-visible{outline-color:#fff}
 input{width:100%;min-height:50px;border:1px solid var(--anel);border-radius:14px;padding:0 14px;background:#fff;color:inherit}label{display:flex;flex-direction:column;gap:6px;font-weight:600}
-.topo{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.linha{display:flex;justify-content:space-between;gap:12px;align-items:center}.linha>:first-child{min-width:0;overflow-wrap:anywhere}
+.falta{font-size:28px}.topo{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.linha{display:flex;justify-content:space-between;gap:12px;align-items:center}.linha>:first-child{min-width:0;overflow-wrap:anywhere}
 .caminho{list-style:none;margin:0;padding:0}.caminho>li{position:relative;padding:9px 0 9px 56px}
 .caminho>li::before{content:"";position:absolute;left:18px;top:0;bottom:0;width:10px;background:var(--trilho)}.caminho>li:first-child::before{top:50%}.caminho>li.livre:first-child::before,.caminho>li.agora::before{display:none}
 .caminho>.paga::before{background:var(--pago)}.paga::after,.espera::after{content:"";position:absolute;left:10px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%}
