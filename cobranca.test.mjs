@@ -26,3 +26,9 @@ test('conta sem valor continua sendo cobrada e não quebra a divisão', async ()
   a.equal(m.mensagemDoDia([c], '2027-01-04').titulo, 'Cartão: valor a conferir');
   a.equal(m.dividir([c], '2027-01-10', 1000).total, 0);
 });
+test('contas antigas a conferir não viram atraso, mas são lembradas', () => {
+  const c = { id: 'a', nome: 'Cartão', vence: '2027-01-01', centavos: 100 };
+  a.match(m.mensagemDoDia([c], '2027-01-01', 8).texto, /^Vence hoje\. Há 8 contas para confirmar se você já pagou\.$/);
+  a.equal(m.mensagemDoDia([], '2027-01-03', 2).titulo, 'Nada vence hoje.');
+  a.equal(m.mensagemDoDia([], '2027-01-03').titulo, 'Está tudo em dia.');
+});

@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=10'; import { criarApi, SemSessao } from './api.mjs?v=10';
-import * as R from './cobranca.mjs?v=10';
+import { config } from './config.mjs?v=12'; import { criarApi, SemSessao } from './api.mjs?v=12';
+import * as R from './cobranca.mjs?v=12';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'contas', ultima = null, erro = '', curto = null, edita = null, email = '';
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -61,6 +61,8 @@ function contas() {
       urgentes.length > 1 && [el('li', { class: 'nota' }, 'Logo depois desta'), urgentes.slice(1).map((x) => espera(x, maius(R.quando(x, h))))],
       (agora ? depois : outras).length > 0 && [el('li', { class: 'nota' }, agora ? `Nada mais vence até ${R.dataTexto(depois[0].vence).split(', ')[1]}` : 'Podem esperar'), (agora ? depois : outras).map((x) => espera(x, maius(R.quando(x, h).replace('vence ', ''))))]),
     l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0)), [l.some((x) => x.centavos == null) && 'Sem contar o que está a conferir.', l.some((x) => x.noCartao) && 'Sem somar o que já entra no cartão.'].filter(Boolean).join(' ')),
+    dados.conferir?.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Você já pagou estas?'), el('p', { class: 'cinza' }, 'Não tenho a confirmação. Se já pagou, toque em “Já paguei”.'),
+      dados.conferir.map((x) => linha(x.nome.replace(/ · conferir( pagamento)?$/, ''), rotulo(botao('Já paguei', () => tentar(async () => { await api.pagar(espaco.id, x.id); ultima = x; await carregar(); scrollTo(0, 0); }), 'leve curto'), `Já paguei: ${x.nome}`), [x.centavos == null ? 'Sem valor' : R.brl(x.centavos), x.vence ? R.dataTexto(x.vence).split(', ')[1] : x.mes && `${x.mes.slice(5)}/${x.mes.slice(0, 4)}`].filter(Boolean).join(', ')))),
     dados.semData?.length > 0 ? el('section', { class: 'cartao lista' }, el('h2', {}, 'Falta preencher'), dados.semData.map((x) => linha(x.nome, lapis(x, 'Preencher')))) : dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
     blocoAvisos(), botao('Sair', sair, 'leve')];
 }
@@ -122,7 +124,7 @@ function dividas() {
     soma > 0 && el('p', { class: 'faixa' }, 'Os juros somam cerca de ', el('strong', {}, `${R.brl(soma)} por mês`), semJuro ? `, sem contar ${semJuro} sem juro informado.` : '.'),
     el('h2', {}, soma > 0 ? 'Quanto cada uma custa em juros' : 'Uma por uma'),
     el('div', { class: 'dividas' }, l.map((d, i) => { const barra = custos[i] && el('div', { class: 'barra' }); if (barra) barra.style.width = `${Math.max(3, custos[i] / maior * 100)}%`;
-      return el('section', { class: d === topo ? 'divida comece' : 'divida' }, linha(el('h3', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), barra, el('p', { class: 'cinza' }, custos[i] ? `Cerca de ${R.brl(custos[i])} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : d.juroMes === 0 ? 'Sem juros' : 'Juro a confirmar'), d.observacao && el('p', { class: 'cinza' }, d.observacao), d === topo && l.length > 1 && el('p', {}, el('strong', {}, 'Comece por esta: tem o juro mais alto.'))); }))];
+      return el('section', { class: d === topo && !dados.dividasNota ? 'divida comece' : 'divida' }, linha(el('h3', {}, d.nome), d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), barra, el('p', { class: 'cinza' }, custos[i] ? `Cerca de ${R.brl(custos[i])} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : d.juroMes === 0 ? 'Sem juros' : 'Juro a confirmar'), d.observacao && el('p', { class: 'cinza' }, d.observacao), d === topo && l.length > 1 && el('p', {}, el('strong', {}, dados.dividasNota ? 'Tem o juro mais alto entre estas.' : 'Comece por esta: tem o juro mais alto.'))); }))];
 }
 async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = null; aba = 'contas'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = null; erro = ''; desenhar(); scrollTo(0, 0); } });

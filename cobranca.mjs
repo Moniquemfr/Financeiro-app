@@ -17,18 +17,19 @@ export function quando(c, hoje) {
 const maiuscula = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Uma mensagem ou nenhuma. Nunca duas no mesmo dia. */
-export function mensagemDoDia(contas, hoje) {
+export function mensagemDoDia(contas, hoje, conferir = 0) {
+  const antigas = conferir ? ` ${conferir === 1 ? 'Há 1 conta' : `Há ${conferir} contas`} para confirmar se você já pagou.` : '';
   const lista = abertas(contas), urgentes = lista.filter((c) => dias(hoje, c.vence) <= 1), depois = lista.filter((c) => dias(hoje, c.vence) > 1);
   if (!urgentes.length) {
     if (new Date(utc(hoje)).getUTCDay() !== 0) return null;
     const p = lista[0];
-    return { tipo: 'tudo_em_dia', titulo: 'Está tudo em dia.', texto: 'Você não precisa fazer nada hoje.' + (p ? ` A próxima conta é ${p.nome}: ${valor(p)}, ${dataTexto(p.vence)}.` : '') };
+    return { tipo: 'tudo_em_dia', titulo: conferir ? 'Nada vence hoje.' : 'Está tudo em dia.', texto: (conferir ? antigas.trim() : 'Você não precisa fazer nada hoje.') + (p ? ` A próxima conta é ${p.nome}: ${valor(p)}, ${dataTexto(p.vence)}.` : '') };
   }
   const [c, ...outras] = urgentes, partes = [maiuscula(quando(c, hoje)) + '.'];
   if (dias(hoje, c.vence) < 0) partes.push('Se você já pagou, toque em “Já paguei”. Se não pagou, ainda dá para pagar. Pode haver multa.');
   if (outras.length) partes.push('Também precisa de atenção: ' + outras.map((o) => `${o.nome} (${quando(o, hoje)})`).join(', ') + '.');
   if (depois.length) partes.push(depois.length === 1 ? 'A outra conta pode esperar.' : `As outras ${depois.length} contas podem esperar.`);
-  return { tipo: 'cobranca', contaId: c.id, titulo: `${c.nome}: ${valor(c)}`, texto: partes.join(' ') };
+  return { tipo: 'cobranca', contaId: c.id, titulo: `${c.nome}: ${valor(c)}`, texto: partes.join(' ') + antigas };
 }
 
 const trocar = (contas, id, f) => { if (!contas.some((c) => c.id === id)) throw Error('Conta não encontrada'); return contas.map((c) => (c.id === id ? f(c) : c)); };
