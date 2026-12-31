@@ -32,3 +32,13 @@ test('contas antigas a conferir não viram atraso, mas são lembradas', () => {
   a.equal(m.mensagemDoDia([], '2027-01-03', 2).titulo, 'Nada vence hoje.');
   a.equal(m.mensagemDoDia([], '2027-01-03').titulo, 'Está tudo em dia.');
 });
+test('parcelas futuras: soma por mês, última parcela e mês do alívio', () => {
+  const r = m.resumoFuturo({ inicio: '2027-12', series: [
+    { grupo: 'cartao', nome: 'A', ate: '2027-12', meses: { '2027-12': 600 } },
+    { grupo: 'consorcio', nome: 'B', ate: '2040-01', meses: { '2027-12': 400, '2028-01': 400 } },
+    { grupo: 'salario', nome: 'C', ate: '2030-01', meses: { '2027-12': 900 } } ] });
+  a.equal(r.meses[0].total, 1000); a.equal(r.meses[1].mes, '2028-01'); a.equal(r.meses.length, 12);
+  a.equal(r.meses[0].itens[0].ultima, true); a.equal(r.salario, 900); a.equal(r.alivio.mes, '2028-01');
+  a.equal(m.mesTexto('2028-01'), 'janeiro de 2028');
+  a.equal(m.resumoFuturo({ inicio: '2027-12', series: [] }).alivio, null);
+});

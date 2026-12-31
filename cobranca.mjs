@@ -47,3 +47,16 @@ export function dividir(contas, ate, disponivel, primeiro = []) {
   const total = l.reduce((s, c) => s + c.centavos, 0);
   return { total, falta: Math.max(0, total - disponivel), cobre, fora, sobra, negociar: fora.filter((c) => c.juroMes > 0).sort((a, b) => b.juroMes - a.juroMes)[0] ?? null };
 }
+
+export const mesTexto = (m) => `${MES[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}`;
+/** Parcelas dos próximos meses. O que sai do salário fica à parte, para não contar duas vezes. */
+export function resumoFuturo({ inicio, series }) {
+  const pagas = series.filter((s) => s.grupo !== 'salario'), [a, m] = inicio.split('-').map(Number);
+  const meses = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(a, m - 1 + i, 1)).toISOString().slice(0, 7)).map((mes) => {
+    const itens = pagas.filter((s) => s.meses[mes]).map((s) => ({ nome: s.nome, centavos: s.meses[mes], ultima: s.ate === mes })).sort((x, y) => y.ultima - x.ultima || y.centavos - x.centavos);
+    return { mes, itens, total: itens.reduce((s, x) => s + x.centavos, 0) };
+  });
+  const de = meses[0], menor = Math.min(...meses.map((x) => x.total));
+  const alivio = de.total > menor ? meses.find((x) => x.total <= de.total / 2) ?? meses.find((x) => x.total === menor) : null;
+  return { meses, alivio, salario: series.filter((s) => s.grupo === 'salario').reduce((s, x) => s + (x.meses[inicio] ?? 0), 0) };
+}
