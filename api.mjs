@@ -46,6 +46,7 @@ export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = l
     futuro: (w) => rpc('app_futuro', { p_workspace: w }), painel: (w) => rpc('app_painel', { p_workspace: w }),
     pagar: (w, c) => rpc('app_marcar_pago', { p_workspace: w, p_conta: c }), preencher: (w, c, centavos, vence) => rpc('app_preencher', { p_workspace: w, p_conta: c, p_centavos: centavos, p_vence: vence }),
     mes: (w, m) => rpc('app_mes', { p_workspace: w, p_mes: m }),
+    faturas: (w) => rpc('app_faturas', { p_workspace: w }), fatura: (w, f) => rpc('app_fatura', { p_workspace: w, p_fatura: f }),
     naoPaga: (w, c) => rpc('app_nao_paga', { p_workspace: w, p_conta: c }),
     desfazer: (w, c) => rpc('app_desfazer_pago', { p_workspace: w, p_conta: c }),
   };
