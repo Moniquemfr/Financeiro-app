@@ -61,3 +61,14 @@ export function resumoFuturo({ inicio, series }) {
   const cartoes = [...new Set(series.filter((s) => s.cartao).map((s) => s.cartao))].map((nome) => ({ nome, agora: series.filter((s) => s.cartao === nome).reduce((t, s) => t + (s.meses[inicio] ?? 0), 0) })).sort((x, y) => y.agora - x.agora);
   return { meses, alivio, cartoes, salario: series.filter((s) => s.grupo === 'salario').reduce((s, x) => s + (x.meses[inicio] ?? 0), 0) };
 }
+/** Um mês escolhido. Separa o que já é certo (registrado e parcelas) do que só costuma vir, para não misturar. */
+export function resumoMes({ contas, previstas, habituais }, passado = false) {
+  const soma = (l) => l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0), prev = passado ? [] : previstas, usuais = passado ? [] : habituais;
+  const fixas = prev.filter((x) => x.grupo !== 'cartao').sort((a, b) => b.centavos - a.centavos), deCartao = prev.filter((x) => x.grupo === 'cartao');
+  const cartoes = [...new Set(deCartao.map((x) => x.cartao))].map((nome) => { const itens = deCartao.filter((x) => x.cartao === nome); return { nome, itens, centavos: soma(itens) }; }).sort((a, b) => b.centavos - a.centavos);
+  const certo = soma(contas) + soma(prev), costuma = soma(usuais);
+  return { fixas, cartoes, usuais, certo, costuma, total: certo + costuma, pago: soma(contas.filter((c) => c.paga)), semValor: usuais.filter((x) => x.centavos == null).length };
+}
+export const somarMes = (m, n) => { const [a, x] = m.split('-').map(Number); return new Date(Date.UTC(a, x - 1 + n, 1)).toISOString().slice(0, 7); };
+/** Mês que a tela abre: nos 3 últimos dias já vale o seguinte, igual ao Painel. */
+export const mesAtual = (hoje) => new Date(utc(hoje) + 3 * DIA).toISOString().slice(0, 7);

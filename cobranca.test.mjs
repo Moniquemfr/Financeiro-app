@@ -49,3 +49,9 @@ test('parcelas por cartão: soma e número de cada parcela', () => {
   a.deepEqual(r.cartoes, [{ nome: 'Y', agora: 900 }, { nome: 'X', agora: 100 }]);
   a.equal(r.meses[0].itens.find((i) => i.nome === 'A').numero, 9); a.equal(r.meses[1].itens[0].numero, 10); a.equal(r.meses[0].itens.find((i) => i.nome === 'B').numero, 3);
 });
+test('mês escolhido: separa certo de costuma, sem somar duas vezes o que está no cartão', () => {
+  const d = { contas: [{ nome: 'A', centavos: 100, paga: true }, { nome: 'V', centavos: 50, noCartao: true }], previstas: [{ grupo: 'cartao', cartao: 'X', centavos: 10 }, { grupo: 'cartao', cartao: 'Y', centavos: 30 }, { grupo: 'cartao', cartao: 'X', centavos: 5 }, { grupo: 'acordo', centavos: 200 }], habituais: [{ centavos: 70 }, { centavos: 9, noCartao: true }, { centavos: null }] };
+  const r = m.resumoMes(d); a.deepEqual([r.certo, r.costuma, r.total, r.pago, r.semValor], [345, 70, 415, 100, 1]); a.deepEqual(r.cartoes.map((c) => [c.nome, c.centavos]), [['Y', 30], ['X', 15]]);
+  const p = m.resumoMes(d, true); a.deepEqual([p.total, p.fixas.length, p.cartoes.length, p.usuais.length], [100, 0, 0, 0]);
+});
+test('mês atual vira 3 dias antes e atravessa o ano', () => { a.equal(m.mesAtual('2026-12-28'), '2026-12'); a.equal(m.mesAtual('2026-12-29'), '2027-01'); a.equal(m.somarMes('2027-01', -1), '2026-12'); a.equal(m.somarMes('2027-11', 3), '2028-02'); });

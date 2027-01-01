@@ -1,7 +1,7 @@
-import { config } from './config.mjs?v=23'; import { criarApi, SemSessao } from './api.mjs?v=23';
-import * as R from './cobranca.mjs?v=23';
+import { config } from './config.mjs?v=24'; import { criarApi, SemSessao } from './api.mjs?v=24';
+import * as R from './cobranca.mjs?v=24';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
-let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null;
+let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {};
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const maius = (s) => s[0].toUpperCase() + s.slice(1);
 function rotulo(b, t) { b.setAttribute('aria-label', t); return b; }
@@ -12,7 +12,7 @@ const mostrar = (...n) => { tela.replaceChildren(...n.flat(Infinity).filter(Bool
 const aviso = () => erro && el('p', { class: 'erro', role: 'alert' }, erro);
 
 async function tentar(f) { erro = ''; try { await f(); } catch (e) { if (e instanceof SemSessao) { dados = null; erro = e.message; return entrar(); } erro = e instanceof TypeError ? 'Sem internet agora. Nada foi alterado.' : e.message; } desenhar(); }
-const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (aba === 'painel') await verPainel(); if (aba === 'dividas') await verDividas(); if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
+const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (aba === 'painel') await verPainel(); if (aba === 'dividas') await verDividas(); if (aba === 'contas') await verMes(mesVer ?? R.mesAtual(hoje())); if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
@@ -29,7 +29,7 @@ function desenhar() {
   if (!dados) return mostrar(el('h1', {}, 'Finanças'), aviso(), botao('Tentar de novo', () => tentar(carregar), 'forte'));
   if (!espaco) return mostrar(el('h1', {}, 'Nenhuma conta por aqui'), el('p', { class: 'cinza' }, 'Este e-mail não está ligado a nenhum espaço financeiro.'), botao('Sair', sair, 'leve'));
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
-  if (aba === 'dividas') return mostrar(teste, dividas()); if (aba === 'parcelas') return mostrar(teste, parcelas()); if (aba === 'painel') return mostrar(teste, painel()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, contas());
+  if (aba === 'dividas') return mostrar(teste, dividas()); if (aba === 'parcelas') return mostrar(teste, parcelas()); if (aba === 'painel') return mostrar(teste, painel()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, mesVer ? outroMes() : contas()); const m = document.querySelector('.filtros [aria-pressed=true]'); if (m) m.parentNode.scrollLeft = m.offsetLeft - 60;
 }
 // Cada cor tem uma função: azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
 const lerValor = (t) => { const n = Math.round(Number(t.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100); return t.trim() && Number.isSafeInteger(n) && n >= 0 ? n : null; };
@@ -54,13 +54,39 @@ const jaPaga = (x) => { const sub = x.comprovante ? 'Paga, com comprovante' : 'P
     aberta && el('div', { class: 'corrigir' }, el('p', {}, x.comprovante ? 'Tem comprovante guardado. Mude só se o pagamento não saiu.' : 'Esta conta não foi paga?'),
       rotulo(botao('Não foi paga', () => tentar(async () => { await api.naoPaga(espaco.id, x.id); mexer = null; ultima = null; voltou = x; await carregar(); scrollTo(0, 0); }), 'curto'), `Não foi paga: ${x.nome}`), botao('Está certo', () => { mexer = null; desenhar(); }, 'leve curto'))); };
 const cartao = (c, h, acoes) => el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), c.editavel && c.centavos != null && lapis(c, 'Corrigir valor'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes());
+// O mês escolhido vem da base sob demanda. O atual é a tela de pagar; os outros são só para ver.
+const PRIMEIRO_MES = '2026-12';
+const verMes = async (m) => { if (espaco) mesDados[m] = await api.mes(espaco.id, m); };
+const irMes = (m) => { mesVer = m === R.mesAtual(hoje()) ? null : m; erro = ''; mexer = voltou = null; desenhar(); scrollTo(0, 0); tentar(() => verMes(m)); };
+function meses() {
+  const atual = R.mesAtual(hoje()), escolhido = mesVer ?? atual, antes = R.somarMes(atual, -1), l = [antes >= PRIMEIRO_MES && antes, ...Array.from({ length: 12 }, (_, i) => R.somarMes(atual, i))].filter(Boolean);
+  return el('div', { class: 'filtros', role: 'group', 'aria-label': 'Escolher o mês' }, l.map((m) => { const [n, , a] = R.mesTexto(m).split(' '), b = el('button', { type: 'button', onclick: () => irMes(m) }, maius(n) + (a === atual.slice(0, 4) ? '' : ` ${a}`)); b.setAttribute('aria-pressed', String(m === escolhido)); return b; }));
+}
+const sub = (...x) => x.filter(Boolean).join(', ');
+const nomeCurto = (n) => n.replace(/ · (conferir.*|pagamento documentado|dezembro.*)$/, '');
+const daqui = (x) => linha(x.nome, x.centavos == null ? 'Sem valor' : `≈ ${R.brl(x.centavos)}`, sub(x.dia && `Perto do dia ${x.dia}`, x.noCartao && 'já entra no cartão'));
+function outroMes() {
+  const atual = R.mesAtual(hoje()), passado = mesVer < atual, d = mesDados[mesVer], topo = [el('h1', {}, 'Meu mês'), meses(), aviso()];
+  if (!d) return [topo, !erro && el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(() => verMes(mesVer)), 'forte')];
+  const r = R.resumoMes(d, passado), bloco = (titulo, total, nota, ...f) => el('section', { class: 'cartao lista' }, linha(el('h2', {}, titulo), total), nota && el('p', { class: 'cinza' }, nota), f);
+  const quandoPaga = (c) => sub(c.paga ? 'Paga' : 'Sem confirmação', c.vence && R.dataTexto(c.vence).split(', ')[1]), vazio = !d.contas.length && !r.fixas.length && !r.cartoes.length && !r.usuais.length;
+  return [topo, el('div', {}, el('p', { class: 'cinza' }, maius(R.mesTexto(mesVer))), el('div', { class: 'grande' }, passado ? R.brl(r.pago) : `≈ ${R.brl(r.total)}`), el('p', { class: 'cinza' }, vazio ? 'Nada anotado para este mês.' : passado ? 'Pago, contando só o que tem valor anotado.' : 'Já previsto. Aumenta quando as faturas fecharem.')),
+    d.contas.length > 0 && bloco(passado ? 'Contas do mês' : 'Já registradas', '', null, d.contas.map((c) => linha(nomeCurto(c.nome), c.centavos == null ? 'Sem valor' : R.brl(c.centavos), passado || c.paga ? quandoPaga(c) : c.vence && maius(R.dataTexto(c.vence))))),
+    r.fixas.length > 0 && bloco('Acordos e consórcios', R.brl(r.fixas.reduce((s, x) => s + x.centavos, 0)), null, r.fixas.map((x) => linha(x.nome, R.brl(x.centavos), sub(x.total && `${x.total - x.faltam + 1} de ${x.total}`, x.ultima && 'última parcela')))),
+    r.cartoes.length > 0 && el('section', { class: 'cartao' }, linha(el('h2', {}, 'Cartões'), R.brl(r.cartoes.reduce((s, x) => s + x.centavos, 0))), el('p', { class: 'cinza' }, 'Só as parcelas que você já tem. Toque para ver quais.'), el('div', { class: 'meses' }, r.cartoes.map((c) => el('details', {}, el('summary', {}, linha(c.nome, R.brl(c.centavos))), c.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.total && `${i.total - i.faltam + 1} de ${i.total}`, i.ultima && 'última parcela'))))))),
+    r.usuais.length > 0 && bloco('Costumam vir todo mês', `≈ ${R.brl(r.costuma)}`, 'Usei o último valor conhecido. Pode mudar.', r.usuais.map(daqui)),
+    botao(`Voltar para ${R.mesTexto(atual).split(' ')[0]}`, () => irMes(atual))];
+}
+// Mês que começou e ainda não tem tudo registrado: avisa, em vez de parecer que não há nada a pagar.
+function aindaVem() { const d = mesDados[R.mesAtual(hoje())]; if (!d) return null; const r = R.resumoMes(d), l = [...r.fixas.map((x) => linha(x.nome, R.brl(x.centavos))), ...r.usuais.map(daqui)];
+  return l.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Ainda devem chegar'), el('p', { class: 'cinza' }, 'Costumam vir neste mês e ainda não foram registradas.'), l); }
 function contas() {
-  const h = hoje(), l = R.abertas(dados.contas), urgentes = l.filter((x) => R.dias(h, x.vence) <= 1), depois = l.filter((x) => R.dias(h, x.vence) > 1), vez = l.find((x) => x.id === escolhida), c = vez ?? l[0];
-  const pagas = dados.contas.filter((x) => x.pagaEm).sort((a, b) => a.vence.localeCompare(b.vence)), agora = vez ?? urgentes[0], n = pagas.length, outras = l.filter((x) => x !== c);
+  const h = hoje(), atual = R.mesAtual(h), doMes = dados.contas.filter((x) => x.vence.slice(0, 7) <= atual), l = R.abertas(doMes), urgentes = l.filter((x) => R.dias(h, x.vence) <= 1), depois = l.filter((x) => R.dias(h, x.vence) > 1), vez = l.find((x) => x.id === escolhida), c = vez ?? l[0];
+  const pagas = doMes.filter((x) => x.pagaEm).sort((a, b) => a.vence.localeCompare(b.vence)), agora = vez ?? urgentes[0], n = pagas.length, outras = l.filter((x) => x !== c);
   const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; voltou = null; escolhida = null; await carregar(); scrollTo(0, 0); }), c.codigo || c.centavos == null ? 'contorno' : 'principal');
     return [c.centavos == null ? botao('Preencher valor', () => abrir(c), 'principal') : c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
       botao('O dinheiro não dá', () => { curto = { valor: null, primeiro: [] }; desenhar(); scrollTo(0, 0); }, 'leve')]; };
-  return [el('div', { class: 'topo' }, el('h1', {}, 'Meu mês'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
+  return [el('div', { class: 'topo' }, el('h1', {}, 'Meu mês'), doMes.length > 0 && el('span', { class: 'cinza' }, `${n} de ${doMes.length} ${doMes.length === 1 ? 'paga' : 'pagas'}`)), meses(), aviso(),
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
     voltou && el('div', { class: 'ok neutro', role: 'status' }, `${voltou.nome} voltou para as contas a pagar.`),
     el('ol', { class: 'caminho' },
@@ -73,6 +99,7 @@ function contas() {
     l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0)), [l.some((x) => x.centavos == null) && 'Sem contar o que está a conferir.', l.some((x) => x.noCartao) && 'Sem somar o que já entra no cartão.'].filter(Boolean).join(' ')),
     dados.conferir?.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Você já pagou estas?'), el('p', { class: 'cinza' }, 'Não tenho a confirmação. Se já pagou, toque em “Já paguei”.'),
       dados.conferir.map((x) => linha(x.nome.replace(/ · conferir( pagamento)?$/, ''), rotulo(botao('Já paguei', () => tentar(async () => { await api.pagar(espaco.id, x.id); ultima = x; voltou = null; await carregar(); scrollTo(0, 0); }), 'leve curto'), `Já paguei: ${x.nome}`), [x.centavos == null ? 'Sem valor' : R.brl(x.centavos), x.vence ? R.dataTexto(x.vence).split(', ')[1] : x.mes && `${x.mes.slice(5)}/${x.mes.slice(0, 4)}`].filter(Boolean).join(', ')))),
+    aindaVem(),
     dados.semData?.length > 0 ? el('section', { class: 'cartao lista' }, el('h2', {}, 'Falta preencher'), dados.semData.map((x) => linha(x.nome, lapis(x, 'Preencher')))) : dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
     blocoAvisos(), botao('Sair', sair, 'leve')];
 }
@@ -176,7 +203,7 @@ const grafico = (g) => { const maior = Math.max(1, ...g.barras.map((b) => b.cent
 // Conta vencendo tem a vez do azul; nesse caso a sugestão da análise fica neutra.
 function urgente() {
   const h = hoje(), u = R.abertas(dados.contas).filter((x) => R.dias(h, x.vence) <= 1), c = u[0];
-  return c && el('section', { class: 'cartao fazer' }, el('p', { class: 'pequeno' }, u.length === 1 ? 'Conta para pagar' : `${u.length} contas para pagar. A primeira:`), el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, maius(R.valor(c))), botao('Ver e pagar', () => { aba = 'contas'; escolhida = null; desenhar(); scrollTo(0, 0); }, 'principal'));
+  return c && el('section', { class: 'cartao fazer' }, el('p', { class: 'pequeno' }, u.length === 1 ? 'Conta para pagar' : `${u.length} contas para pagar. A primeira:`), el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, maius(R.valor(c))), botao('Ver e pagar', () => { aba = 'contas'; escolhida = mesVer = null; desenhar(); scrollTo(0, 0); }, 'principal'));
 }
 function analise(a, atual, neutra) {
   const c = a.conteudo, paga = !!c.acao.conta && dados.contas.some((x) => x.id === c.acao.conta && x.pagaEm), feita = a.feita || paga, idade = R.dias(a.em, hoje());
@@ -202,8 +229,8 @@ function painel() {
     el('section', { class: 'cartao' }, el('h2', {}, a ? 'Quer uma análise nova?' : 'Peça sua primeira análise'), el('p', { class: 'cinza' }, 'Copie o pedido e cole no Claude ou no ChatGPT. Quando ele salvar, a análise aparece aqui.'), botao('Copiar pedido', async (b) => { try { await navigator.clipboard.writeText(r.pedido); b.textContent = 'Copiado. Agora cole na IA'; } catch { b.replaceWith(el('p', { class: 'cinza' }, r.pedido)); } })),
     antigas.length > 0 && [el('h2', {}, 'Análises anteriores'), el('div', { class: 'meses' }, antigas.map((x) => el('details', {}, el('summary', {}, linha(x.conteudo.titulo, '', R.dataTexto(x.em).split(', ')[1])), analise(x, false))))]];
 }
-async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = devo = null; renda = false; aba = 'painel'; entrar(); }
-menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); } });
+async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = devo = mesVer = null; mesDados = {}; renda = false; aba = 'painel'; entrar(); }
+menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = mesVer = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); } });
 // Ao voltar para o app, troca sozinho para a versão nova. Nunca no meio de um preenchimento.
 const versao = new URL(import.meta.url).searchParams.get('v'); let vendo = false;
 async function atualizar() {
