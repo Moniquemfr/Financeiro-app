@@ -19,3 +19,10 @@ export const buscar = (itens, t) => { const q = plano(t.trim()); return q ? iten
 export function confere({ itens, total }) { const soma = itens.reduce((s, i) => s + i.centavos, 0); return { soma, falta: total == null ? null : total - soma, estado: !itens.length ? 'vazia' : total == null ? 'sem_total' : soma === total ? 'bate' : 'parcial' }; }
 /** Nome do gasto na lista: o restaurante ou a loja, e só o lugar quando o banco não diz mais nada. */
 export const nomeGasto = (i, comLugar) => { const l = lugar(i), n = limpo(i.nome); return n.toLowerCase().startsWith(l.toLowerCase()) ? (CONHECIDOS.some(([, x]) => x === l) ? l : n) : comLugar && !TIPOS[i.tipo] ? `${l}: ${n}` : TIPOS[i.tipo] && comLugar ? l : n; };
+/** Um cartão por linha: o que falta em parcelas e as faturas dele, da mais nova para a mais antiga. */
+export function juntarCartoes(parcelados, faturas) {
+  const igual = (a, b) => a === b || a.startsWith(`${b} `) && !/\d{4}$/.test(a) || b.startsWith(`${a} `) && !/\d{4}$/.test(b), l = [];
+  for (const f of [...faturas].sort((x, y) => y.mes.localeCompare(x.mes))) { let c = l.find((x) => x.codigo === f.cartao); if (!c) l.push(c = { codigo: f.cartao, nome: f.nome, faturas: [], total: 0, agora: 0, ate: null }); c.faturas.push(f); }
+  for (const p of parcelados) { let c = l.find((x) => igual(x.nome, p.nome)); if (!c) l.push(c = { codigo: p.nome, nome: p.nome, faturas: [] }); Object.assign(c, { total: p.total, agora: p.agora, ate: p.ate, filtro: p.nome }); }
+  return l.sort((a, b) => b.total - a.total || (b.faturas[0]?.total ?? 0) - (a.faturas[0]?.total ?? 0) || a.nome.localeCompare(b.nome));
+}
