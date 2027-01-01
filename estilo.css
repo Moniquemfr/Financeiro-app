@@ -1,6 +1,6 @@
 @font-face{font-family:Lexend;font-weight:400;font-display:swap;src:url(lexend-400.woff2) format("woff2")}
 @font-face{font-family:Lexend;font-weight:600;font-display:swap;src:url(lexend-600.woff2) format("woff2")}
-/* Uma função por cor: --agora = faça isto agora (uma por tela), --pago = já paguei, cinzas = pode esperar. */
+/* Uma função por cor: --vencida = já venceu, --agora = faça isto agora (uma por tela), --pago = já paguei, cinzas = pode esperar. */
 :root{--fundo:#f7fcfd;--texto:#0b2f4a;--cinza:#4a6579;--trilho:#dde6eb;--anel:#738794;--neutro:#e6edf1;--pago:#2b7a4b;--acao:#0b4a80;--agora:linear-gradient(135deg,#0b4a80,#087a8c)}
 *,::before,::after{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.4 Lexend,system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -40,3 +40,4 @@ nav{padding-left:10px;padding-right:10px;gap:4px}nav button{padding:8px 2px}
 .caminho>.nota:first-child{padding-top:0}.caminho>.nota:first-child::before{display:none}.paga.mexendo::after{top:32px}.corrigir{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 0 10px}.corrigir p{flex-basis:100%}.corrigir .curto{padding:8px 18px}.corrigir .leve{padding:8px 0}.ok.neutro{background:var(--neutro);color:var(--texto);padding:12px 16px}
 .lista>.linha:first-child{border-top:0;padding-top:0}
 .semparcela{border-bottom:1px solid var(--trilho);padding:12px 0}.semparcela .linha>:first-child{font-weight:600}.semparcela .cinza{font-weight:400}.semparcela:last-child{border-bottom:0}.semparcela .valor{white-space:normal;text-align:right;max-width:45%}
+:root{--vencida:#b3201a}.agora.vencida,.fazer.vencida{background:linear-gradient(135deg,#b3201a,#8f1512)}.vencida .principal{color:var(--vencida)}.espera.vencida .escolher .pequeno{color:var(--vencida);font-weight:600}.espera.vencida{color:var(--texto)}.espera.vencida::after{border-color:var(--vencida)}

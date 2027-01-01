@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=25'; import { criarApi, SemSessao } from './api.mjs?v=25';
-import * as R from './cobranca.mjs?v=25';
+import { config } from './config.mjs?v=26'; import { criarApi, SemSessao } from './api.mjs?v=26';
+import * as R from './cobranca.mjs?v=26';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {};
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -31,7 +31,8 @@ function desenhar() {
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
   if (aba === 'dividas') return mostrar(teste, dividas()); if (aba === 'parcelas') return mostrar(teste, parcelas()); if (aba === 'painel') return mostrar(teste, painel()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, mesVer ? outroMes() : contas()); const m = document.querySelector('.filtros [aria-pressed=true]'); if (m) m.parentNode.scrollLeft = m.offsetLeft - 60;
 }
-// Cada cor tem uma função: azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
+// Cada cor tem uma função: vermelho é "já venceu", azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
+const venceu = (c) => !c.pagaEm && R.dias(hoje(), c.vence) < 0;
 const lerValor = (t) => { const n = Math.round(Number(t.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100); return t.trim() && Number.isSafeInteger(n) && n >= 0 ? n : null; };
 const abrir = (c) => { edita = c; erro = ''; desenhar(); scrollTo(0, 0); };
 const lapis = (c, texto) => rotulo(botao(texto, () => abrir(c), 'leve curto'), `${texto}: ${c.nome}`);
@@ -46,14 +47,14 @@ function preencher() {
 const quanto = (x) => x.centavos == null ? 'A conferir' : (x.previsto ? '≈ ' : '') + R.brl(x.centavos);
 const escolher = (id) => { escolhida = id; erro = ''; desenhar(); (document.querySelector('.agora') ?? tela).scrollIntoView({ block: 'center' }); };
 // Qualquer conta em aberto pode virar a da vez: basta tocar nela.
-const espera = (x, sub) => el('li', { class: 'espera', onclick: (e) => { if (!e.target.closest('.curto')) escolher(x.id); } }, linha(rotulo(el('button', { type: 'button', class: 'escolher' }, x.nome, el('span', { class: 'cinza pequeno' }, sub)), `Pagar ${x.nome}`), x.editavel ? lapis(x, x.centavos == null ? 'Preencher' : quanto(x)) : quanto(x)));
+const espera = (x, sub) => el('li', { class: venceu(x) ? 'espera vencida' : 'espera', onclick: (e) => { if (!e.target.closest('.curto')) escolher(x.id); } }, linha(rotulo(el('button', { type: 'button', class: 'escolher' }, x.nome, el('span', { class: 'cinza pequeno' }, sub)), `Pagar ${x.nome}`), x.editavel ? lapis(x, x.centavos == null ? 'Preencher' : quanto(x)) : quanto(x)));
 // Conta paga também se corrige: tocar nela abre a pergunta, e só o segundo toque muda.
 const jaPaga = (x) => { const sub = x.comprovante ? 'Paga, com comprovante' : 'Paga, sem comprovante', v = x.centavos == null ? 'Paga' : R.brl(x.centavos), aberta = mexer === x.id;
   return el('li', { class: aberta ? 'paga mexendo' : 'paga', onclick: (e) => { if (!e.target.closest('.curto')) { mexer = aberta ? null : x.id; desenhar(); } } },
     linha(el('button', { type: 'button', class: 'escolher', ariaExpanded: String(aberta) }, x.nome, el('span', { class: 'cinza pequeno' }, sub)), v),
     aberta && el('div', { class: 'corrigir' }, el('p', {}, x.comprovante ? 'Tem comprovante guardado. Mude só se o pagamento não saiu.' : 'Esta conta não foi paga?'),
       rotulo(botao('Não foi paga', () => tentar(async () => { await api.naoPaga(espaco.id, x.id); mexer = null; ultima = null; voltou = x; await carregar(); scrollTo(0, 0); }), 'curto'), `Não foi paga: ${x.nome}`), botao('Está certo', () => { mexer = null; desenhar(); }, 'leve curto'))); };
-const cartao = (c, h, acoes) => el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), c.editavel && c.centavos != null && lapis(c, 'Corrigir valor'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes());
+const cartao = (c, h, acoes) => el('li', { class: venceu(c) ? 'agora vencida' : 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), c.editavel && c.centavos != null && lapis(c, 'Corrigir valor'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes());
 // O mês escolhido vem da base sob demanda. O atual é a tela de pagar; os outros são só para ver.
 const PRIMEIRO_MES = '2026-12';
 const verMes = async (m) => { if (espaco) mesDados[m] = await api.mes(espaco.id, m); };
@@ -201,9 +202,11 @@ const verPainel = async () => { if (espaco) [resumo, futuro] = await Promise.all
 const medidor = (parte, todo, rotuloTexto) => { const b = el('div', { class: 'cheio' }), v = todo > 0 ? Math.min(100, Math.round(parte / todo * 100)) : 0; b.style.width = `${v}%`; return el('div', { class: 'medidor', role: 'img', 'aria-label': `${rotuloTexto}: ${v}%` }, b); };
 const grafico = (g) => { const maior = Math.max(1, ...g.barras.map((b) => b.centavos)); return el('details', {}, el('summary', {}, linha(g.titulo, '')), g.barras.map((b) => { const x = el('div', { class: 'barra' }); x.style.width = `${Math.max(b.centavos ? 3 : 0, b.centavos / maior * 100)}%`; return el('div', { class: 'item' }, linha(b.nome, R.brl(b.centavos)), x); })); };
 // Conta vencendo tem a vez do azul; nesse caso a sugestão da análise fica neutra.
+const tituloUrgente = (u) => { const v = u.filter(venceu).length, n = u.length; if (!v) return n === 1 ? 'Conta para pagar' : `${n} contas para pagar. A primeira:`;
+  return (v === 1 ? '1 conta vencida' : `${v} contas vencidas`) + (n > v ? ` e ${n - v} para pagar agora` : '') + (n > 1 ? '. A primeira:' : ''); };
 function urgente() {
   const h = hoje(), u = R.abertas(dados.contas).filter((x) => R.dias(h, x.vence) <= 1), c = u[0];
-  return c && el('section', { class: 'cartao fazer' }, el('p', { class: 'pequeno' }, u.length === 1 ? 'Conta para pagar' : `${u.length} contas para pagar. A primeira:`), el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, maius(R.valor(c))), botao('Ver e pagar', () => { aba = 'contas'; escolhida = mesVer = null; desenhar(); scrollTo(0, 0); }, 'principal'));
+  return c && el('section', { class: venceu(c) ? 'cartao fazer vencida' : 'cartao fazer' }, el('p', { class: 'pequeno' }, tituloUrgente(u)), el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: 'grande' }, maius(R.valor(c))), botao('Ver e pagar', () => { aba = 'contas'; escolhida = mesVer = null; desenhar(); scrollTo(0, 0); }, 'principal'));
 }
 function analise(a, atual, neutra) {
   const c = a.conteudo, paga = !!c.acao.conta && dados.contas.some((x) => x.id === c.acao.conta && x.pagaEm), feita = a.feita || paga, idade = R.dias(a.em, hoje());
