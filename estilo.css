@@ -37,3 +37,4 @@ nav button{padding:8px 6px}
 .cartao .meses details:last-child{border-bottom:0}.meses details>p,.meses details>ul{margin:0;padding:0 0 6px}.meses details>ul{padding-left:20px}.meses details>.item{padding:7px 0}.meses details>.cartao{margin-bottom:10px}
 nav{padding-left:10px;padding-right:10px;gap:4px}nav button{padding:8px 2px}
 .meses details>.item{padding-left:14px}
+.caminho>.nota:first-child{padding-top:0}.caminho>.nota:first-child::before{display:none}.paga.mexendo::after{top:32px}.corrigir{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 0 10px}.corrigir p{flex-basis:100%}.corrigir .curto{padding:8px 18px}.corrigir .leve{padding:8px 0}.ok.neutro{background:var(--neutro);color:var(--texto);padding:12px 16px}

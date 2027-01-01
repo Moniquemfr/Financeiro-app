@@ -1,7 +1,7 @@
-import { config } from './config.mjs?v=22'; import { criarApi, SemSessao } from './api.mjs?v=22';
-import * as R from './cobranca.mjs?v=22';
+import { config } from './config.mjs?v=23'; import { criarApi, SemSessao } from './api.mjs?v=23';
+import * as R from './cobranca.mjs?v=23';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
-let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '';
+let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const maius = (s) => s[0].toUpperCase() + s.slice(1);
 function rotulo(b, t) { b.setAttribute('aria-label', t); return b; }
@@ -44,21 +44,27 @@ function preencher() {
       await tentar(async () => { await api.preencher(espaco.id, c.id, n, d.value); edita = null; await carregar(); }); }, 'forte'), botao('Voltar', sairDaqui, 'leve')];
 }
 const quanto = (x) => x.centavos == null ? 'A conferir' : (x.previsto ? '≈ ' : '') + R.brl(x.centavos);
-const parada = (classe, a, b, sub) => el('li', { class: classe }, linha(a, b, sub));
 const escolher = (id) => { escolhida = id; erro = ''; desenhar(); (document.querySelector('.agora') ?? tela).scrollIntoView({ block: 'center' }); };
 // Qualquer conta em aberto pode virar a da vez: basta tocar nela.
 const espera = (x, sub) => el('li', { class: 'espera', onclick: (e) => { if (!e.target.closest('.curto')) escolher(x.id); } }, linha(rotulo(el('button', { type: 'button', class: 'escolher' }, x.nome, el('span', { class: 'cinza pequeno' }, sub)), `Pagar ${x.nome}`), x.editavel ? lapis(x, x.centavos == null ? 'Preencher' : quanto(x)) : quanto(x)));
+// Conta paga também se corrige: tocar nela abre a pergunta, e só o segundo toque muda.
+const jaPaga = (x) => { const sub = x.comprovante ? 'Paga, com comprovante' : 'Paga, sem comprovante', v = x.centavos == null ? 'Paga' : R.brl(x.centavos), aberta = mexer === x.id;
+  return el('li', { class: aberta ? 'paga mexendo' : 'paga', onclick: (e) => { if (!e.target.closest('.curto')) { mexer = aberta ? null : x.id; desenhar(); } } },
+    linha(el('button', { type: 'button', class: 'escolher', ariaExpanded: String(aberta) }, x.nome, el('span', { class: 'cinza pequeno' }, sub)), v),
+    aberta && el('div', { class: 'corrigir' }, el('p', {}, x.comprovante ? 'Tem comprovante guardado. Mude só se o pagamento não saiu.' : 'Esta conta não foi paga?'),
+      rotulo(botao('Não foi paga', () => tentar(async () => { await api.naoPaga(espaco.id, x.id); mexer = null; ultima = null; voltou = x; await carregar(); scrollTo(0, 0); }), 'curto'), `Não foi paga: ${x.nome}`), botao('Está certo', () => { mexer = null; desenhar(); }, 'leve curto'))); };
 const cartao = (c, h, acoes) => el('li', { class: 'agora' }, el('h2', {}, `${c.nome}, ${R.quando(c, h)}`), el('div', { class: c.centavos == null ? 'grande falta' : 'grande' }, maius(R.valor(c))), c.previsto && el('p', {}, 'Valor estimado. Confira antes de pagar.'), c.editavel && c.centavos != null && lapis(c, 'Corrigir valor'), R.dias(h, c.vence) < 0 && el('p', {}, 'Ainda dá para pagar. O valor pode ter mudado por causa de multa.'), acoes());
 function contas() {
   const h = hoje(), l = R.abertas(dados.contas), urgentes = l.filter((x) => R.dias(h, x.vence) <= 1), depois = l.filter((x) => R.dias(h, x.vence) > 1), vez = l.find((x) => x.id === escolhida), c = vez ?? l[0];
   const pagas = dados.contas.filter((x) => x.pagaEm).sort((a, b) => a.vence.localeCompare(b.vence)), agora = vez ?? urgentes[0], n = pagas.length, outras = l.filter((x) => x !== c);
-  const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; escolhida = null; await carregar(); scrollTo(0, 0); }), c.codigo || c.centavos == null ? 'contorno' : 'principal');
+  const acoes = () => { const pagar = botao(agora ? 'Já paguei' : 'Já paguei a próxima', () => tentar(async () => { await api.pagar(espaco.id, c.id); ultima = c; voltou = null; escolhida = null; await carregar(); scrollTo(0, 0); }), c.codigo || c.centavos == null ? 'contorno' : 'principal');
     return [c.centavos == null ? botao('Preencher valor', () => abrir(c), 'principal') : c.codigo && botao('Copiar código', async (b) => { try { await navigator.clipboard.writeText(c.codigo); b.textContent = 'Código copiado. Cole no seu banco'; } catch { b.textContent = c.codigo; } }, 'principal'), pagar,
       botao('O dinheiro não dá', () => { curto = { valor: null, primeiro: [] }; desenhar(); scrollTo(0, 0); }, 'leve')]; };
   return [el('div', { class: 'topo' }, el('h1', {}, 'Meu mês'), dados.contas.length > 0 && el('span', { class: 'cinza' }, `${n} de ${dados.contas.length} ${dados.contas.length === 1 ? 'paga' : 'pagas'}`)), aviso(),
     ultima && el('div', { class: 'ok', role: 'status' }, `${ultima.nome}: pago, sem comprovante`, botao('Desfazer', () => tentar(async () => { await api.desfazer(espaco.id, ultima.id); ultima = null; await carregar(); }), 'leve')),
+    voltou && el('div', { class: 'ok neutro', role: 'status' }, `${voltou.nome} voltou para as contas a pagar.`),
     el('ol', { class: 'caminho' },
-      pagas.map((x) => parada('paga', x.nome, x.centavos == null ? 'Paga' : R.brl(x.centavos), 'Paga')),
+      n > 0 && el('li', { class: 'nota' }, 'Já pagas', el('div', { class: 'dica' }, 'Alguma não foi paga? Toque nela.')), pagas.map(jaPaga),
       !agora && el('li', { class: 'livre' }, el('h2', {}, l.length ? 'Hoje não tem nada para pagar' : 'Está tudo pago'), c && el('p', { class: 'cinza' }, `A próxima é ${c.nome}: ${R.valor(c)}, ${R.quando(c, h)}.`), c && acoes()),
       vez && el('li', { class: 'nota' }, 'Você escolheu pagar esta', botao('Voltar para a ordem', () => { escolhida = null; desenhar(); scrollTo(0, 0); }, 'leve curto')),
       agora && cartao(c, h, acoes),
@@ -66,7 +72,7 @@ function contas() {
       outras.map((x) => [!vez && agora && urgentes.length > 1 && x === depois[0] && el('li', { class: 'nota' }, `Nada mais vence até ${R.dataTexto(x.vence).split(', ')[1]}`), espera(x, maius(R.quando(x, h).replace(/^vence (?!hoje|amanhã)/, '')))])),
     l.length > 0 && linha('Falta pagar', R.brl(l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0)), [l.some((x) => x.centavos == null) && 'Sem contar o que está a conferir.', l.some((x) => x.noCartao) && 'Sem somar o que já entra no cartão.'].filter(Boolean).join(' ')),
     dados.conferir?.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Você já pagou estas?'), el('p', { class: 'cinza' }, 'Não tenho a confirmação. Se já pagou, toque em “Já paguei”.'),
-      dados.conferir.map((x) => linha(x.nome.replace(/ · conferir( pagamento)?$/, ''), rotulo(botao('Já paguei', () => tentar(async () => { await api.pagar(espaco.id, x.id); ultima = x; await carregar(); scrollTo(0, 0); }), 'leve curto'), `Já paguei: ${x.nome}`), [x.centavos == null ? 'Sem valor' : R.brl(x.centavos), x.vence ? R.dataTexto(x.vence).split(', ')[1] : x.mes && `${x.mes.slice(5)}/${x.mes.slice(0, 4)}`].filter(Boolean).join(', ')))),
+      dados.conferir.map((x) => linha(x.nome.replace(/ · conferir( pagamento)?$/, ''), rotulo(botao('Já paguei', () => tentar(async () => { await api.pagar(espaco.id, x.id); ultima = x; voltou = null; await carregar(); scrollTo(0, 0); }), 'leve curto'), `Já paguei: ${x.nome}`), [x.centavos == null ? 'Sem valor' : R.brl(x.centavos), x.vence ? R.dataTexto(x.vence).split(', ')[1] : x.mes && `${x.mes.slice(5)}/${x.mes.slice(0, 4)}`].filter(Boolean).join(', ')))),
     dados.semData?.length > 0 ? el('section', { class: 'cartao lista' }, el('h2', {}, 'Falta preencher'), dados.semData.map((x) => linha(x.nome, lapis(x, 'Preencher')))) : dados.semDados > 0 && el('p', { class: 'cinza' }, `${dados.semDados} ${dados.semDados === 1 ? 'conta está' : 'contas estão'} sem data ou valor e não ${dados.semDados === 1 ? 'aparece' : 'aparecem'} aqui.`),
     blocoAvisos(), botao('Sair', sair, 'leve')];
 }
