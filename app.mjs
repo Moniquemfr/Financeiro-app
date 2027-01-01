@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=29'; import { criarApi, SemSessao } from './api.mjs?v=29';
-import * as R from './cobranca.mjs?v=29'; import * as G from './gastos.mjs?v=29';
+import { config } from './config.mjs?v=30'; import { criarApi, SemSessao } from './api.mjs?v=30';
+import * as R from './cobranca.mjs?v=30'; import * as G from './gastos.mjs?v=30';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -224,6 +224,15 @@ function mesAMes(r) {
   return el('div', { class: 'meses' }, meses.map((x, k) => { const barra = el('div', { class: 'barra' }); barra.style.width = `${Math.max(3, x.total / maior * 100)}%`;
     return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || !k ? R.mesTexto(x.mes) : nomeMes(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.numero && `${i.numero} de ${i.total}`, i.ultima && 'última parcela')))); }));
 }
+// Resumo no topo: quanto falta ao todo, de que é feito e como os próximos meses caem.
+function resumoParcelas(r, acordos) {
+  const noCartao = r.cartoes.reduce((t, c) => t + c.total, 0), noAcordo = acordos.reduce((t, s) => t + s.soma, 0), total = noCartao + noAcordo, p = r.meses[0], maior = Math.max(1, ...r.meses.map((x) => x.total)); if (!p) return null;
+  const parte = (nome, v) => { const b = el('div', { class: 'barra' }); b.style.width = `${v ? Math.max(3, v / Math.max(1, total) * 100) : 0}%`; return v > 0 && el('div', { class: 'parte' }, linha(nome, R.brl(v)), b); };
+  return el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Falta pagar ao todo'), el('div', { class: 'grande' }, R.brl(total)), el('p', { class: 'cinza' }, `Parcelas dos cartões e acordos, de ${nomeMes(p.mes)} em diante.`), parte('Cartões', noCartao), parte('Acordos', noAcordo),
+    el('h2', {}, 'Próximos meses'), el('p', { class: 'cinza' }, `Em ${nomeMes(p.mes)} vêm `, el('strong', {}, R.brl(p.total)), ', já com os consórcios.', r.alivio && ` Em ${nomeMes(r.alivio.mes)} cai para ${R.brl(r.alivio.total)}.`),
+    el('div', { class: 'colunas', role: 'img', 'aria-label': r.meses.map((x) => `${nomeMes(x.mes)}: ${R.brl(x.total)}`).join(', ') }, r.meses.map((x, k) => { const c = el('div', { class: k ? 'coluna' : 'coluna forte' }); c.style.height = `${Math.max(3, x.total / maior * 100)}%`; return el('div', {}, el('div', { class: 'trilho' }, c), el('span', {}, nomeMes(x.mes).slice(0, 3))); })),
+    el('div', { class: 'meses' }, el('details', { class: 'tudo', open: mesesAberto, ontoggle: (e) => { if (e.target.classList.contains('tudo')) mesesAberto = e.target.open; } }, el('summary', {}, linha('Ver o valor de cada mês', '')), mesAMes(r))));
+}
 function umCartao() {
   const l = futuro.series.filter((s) => s.cartao === filtro), r = R.resumoFuturo({ ...futuro, series: l }), c = r.cartoes[0];
   return [botao('‹ Voltar', () => { const y = voltaY; filtro = null; desenhar(); scrollTo(0, y); }, 'leve voltar'), el('h1', {}, filtro),
@@ -237,12 +246,10 @@ function parcelas() {
   const r = R.resumoFuturo(futuro), m = futuro.inicio, so = (g) => futuro.series.filter((s) => s.grupo === g), soma = (l, v) => R.brl(l.reduce((t, s) => t + v(s), 0));
   const quadro = (titulo, nota, l, total, item) => l.length > 0 && el('section', { class: 'cartao lista' }, linha(el('h2', {}, titulo), total), el('p', { class: 'cinza' }, nota), l.map(item));
   const porMes = (s) => linha(s.nome.replace(/ · R\$ [\d.,]+(?= ·|$)/, ''), R.brl(s.valor), `Até ${R.mesTexto(s.ate)}`);
-  return [el('h1', {}, 'Cartões e parcelas'), aviso(), cartoes(r),
+  return [el('h1', {}, 'Cartões e parcelas'), aviso(), resumoParcelas(r, so('acordo')), cartoes(r),
     quadro('Acordos', 'Total que falta.', so('acordo'), soma(so('acordo'), (s) => s.soma), compra),
     quadro('Consórcios', 'Valor por mês.', so('consorcio'), soma(so('consorcio'), (s) => s.meses[m] ?? 0), porMes),
     quadro('Desconta do salário', 'Valor por mês. Você não precisa pagar.', so('salario'), soma(so('salario'), (s) => s.meses[m] ?? 0), porMes),
-    r.meses.length > 0 && el('section', { class: 'cartao' }, el('div', { class: 'meses' }, el('details', { class: 'tudo', open: mesesAberto, ontoggle: (e) => { if (e.target.classList.contains('tudo')) mesesAberto = e.target.open; } }, el('summary', {}, linha('Quanto vem em cada mês', '', 'Cartões, acordos e consórcios juntos')),
-      r.alivio && el('p', { class: 'faixa' }, `Em ${R.mesTexto(r.alivio.mes)} cai para `, el('strong', {}, R.brl(r.alivio.total)), ', se não entrar compra nova.'), mesAMes(r)))),
     !futuro.series.length && el('p', { class: 'cinza' }, 'Nenhuma parcela anotada para os próximos meses.')];
 }
 const verFuturo = async () => { if (espaco) { const [f, t] = await Promise.all([api.futuro(espaco.id), api.faturas(espaco.id)]); futuro = f; faturas = t; } };
