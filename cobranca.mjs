@@ -58,7 +58,8 @@ export function resumoFuturo({ inicio, series }) {
   });
   const de = meses[0], menor = Math.min(...meses.map((x) => x.total));
   const alivio = de.total > menor ? meses.find((x) => x.total <= de.total / 2) ?? meses.find((x) => x.total === menor) : null;
-  const cartoes = [...new Set(series.filter((s) => s.cartao).map((s) => s.cartao))].map((nome) => ({ nome, agora: series.filter((s) => s.cartao === nome).reduce((t, s) => t + (s.meses[inicio] ?? 0), 0) })).sort((x, y) => y.agora - x.agora);
+  // total = tudo o que falta das parcelas do cartão, e não só o próximo mês
+  const cartoes = [...new Set(series.filter((s) => s.cartao).map((s) => s.cartao))].map((nome) => { const l = series.filter((s) => s.cartao === nome); return { nome, agora: l.reduce((t, s) => t + (s.meses[inicio] ?? 0), 0), total: l.reduce((t, s) => t + (s.soma ?? 0), 0), ate: l.reduce((a, s) => (s.ate > a ? s.ate : a), ''), compras: l.length }; }).sort((x, y) => y.total - x.total || y.agora - x.agora);
   return { meses, alivio, cartoes, salario: series.filter((s) => s.grupo === 'salario').reduce((s, x) => s + (x.meses[inicio] ?? 0), 0) };
 }
 /** Um mês escolhido. Separa o que já é certo (registrado e parcelas) do que só costuma vir, para não misturar. */

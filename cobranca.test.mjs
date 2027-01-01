@@ -46,7 +46,7 @@ test('parcelas por cartão: soma e número de cada parcela', () => {
   const r = m.resumoFuturo({ inicio: '2027-01', series: [
     { grupo: 'cartao', cartao: 'X', nome: 'A', ate: '2027-02', total: 10, faltam: 2, meses: { '2027-01': 100, '2027-02': 100 } },
     { grupo: 'cartao', cartao: 'Y', nome: 'B', ate: '2027-01', total: 3, faltam: 1, meses: { '2027-01': 900 } } ] });
-  a.deepEqual(r.cartoes, [{ nome: 'Y', agora: 900 }, { nome: 'X', agora: 100 }]);
+  a.deepEqual(r.cartoes.map((c) => [c.nome, c.agora]), [['Y', 900], ['X', 100]]);
   a.equal(r.meses[0].itens.find((i) => i.nome === 'A').numero, 9); a.equal(r.meses[1].itens[0].numero, 10); a.equal(r.meses[0].itens.find((i) => i.nome === 'B').numero, 3);
 });
 test('mês escolhido: separa certo de costuma, sem somar duas vezes o que está no cartão', () => {
@@ -58,4 +58,8 @@ test('mês atual vira 3 dias antes e atravessa o ano', () => { a.equal(m.mesAtua
 test('cartão sem parcela aparece no mês, com a última fatura fora da soma', () => {
   const r = m.resumoMes({ contas: [], habituais: [], previstas: [{ grupo: 'cartao', cartao: 'X', centavos: 10 }], cartoes: [{ nome: 'Z', ultima: 900, ultimaEm: '2027-01', dia: 5 }, { nome: 'X', ultima: 700, ultimaEm: '2027-01', dia: 3 }] });
   a.deepEqual(r.cartoes.map((c) => [c.nome, c.centavos, c.ultima, c.itens.length]), [['X', 10, 700, 1], ['Z', 0, 900, 0]]); a.equal(r.total, 10);
+});
+test('total acumulado do cartão soma tudo o que falta, do maior para o menor', () => {
+  const s = (cartao, soma, ate, v) => ({ grupo: 'cartao', cartao, nome: 'n', soma, ate, meses: { '2027-02': v } });
+  a.deepEqual(m.resumoFuturo({ inicio: '2027-02', series: [s('X', 100, '2027-03', 90), s('Y', 400, '2027-05', 10), s('X', 50, '2027-09', 5)] }).cartoes, [{ nome: 'Y', agora: 10, total: 400, ate: '2027-05', compras: 1 }, { nome: 'X', agora: 95, total: 150, ate: '2027-09', compras: 2 }]);
 });

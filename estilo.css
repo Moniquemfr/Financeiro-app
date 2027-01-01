@@ -41,3 +41,4 @@ nav{padding-left:10px;padding-right:10px;gap:4px}nav button{padding:8px 2px}
 .lista>.linha:first-child{border-top:0;padding-top:0}
 .semparcela{border-bottom:1px solid var(--trilho);padding:12px 0}.semparcela .linha>:first-child{font-weight:600}.semparcela .cinza{font-weight:400}.semparcela:last-child{border-bottom:0}.semparcela .valor{white-space:normal;text-align:right;max-width:45%}
 :root{--vencida:#b3201a}.agora.vencida,.fazer.vencida{background:linear-gradient(135deg,#b3201a,#8f1512)}.vencida .principal{color:var(--vencida)}.espera.vencida .escolher .pequeno{color:var(--vencida);font-weight:600}.espera.vencida{color:var(--texto)}.espera.vencida::after{border-color:var(--vencida)}
+.totais{display:flex;flex-direction:column}.total{background:none;border-radius:0;border-bottom:1px solid var(--trilho);padding:12px 0;text-align:left;width:100%}.total .barra{margin-top:8px}.total .cinza{font-weight:400}.totais>p{padding-top:12px}
