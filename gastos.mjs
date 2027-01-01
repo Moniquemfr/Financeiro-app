@@ -7,7 +7,7 @@ const semParcela = (n) => n.replace(/\s*[—-]?\s*(parcela\s*)?\d{1,2}\/\d{1,2}\
 const titulo = (s) => s.toLowerCase().replace(/(^|[\s./&(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/ (De|Da|Do|Das|Dos|E)(?= )/g, (x) => x.toLowerCase());
 export const limpo = (n) => { const s = semParcela(n).replace(/^(ifd|mp|mercadopago|ec|pg|hna|haulmer|jim\.com|shopee|mercadolivre|amazonmktplc)\s*\*\s*/i, '').replace(/^pdv\*?\s*(?=shop)/i, '').replace(/\s+/g, ' ').trim(); return titulo(s || semParcela(n)); };
 export function lugar(i) { if (TIPOS[i.tipo]) return TIPOS[i.tipo]; if (/^anuidade/i.test(i.nome)) return 'Anuidade'; const b = semParcela(i.nome); return CONHECIDOS.find(([r]) => r.test(b))?.[1] ?? limpo(i.nome); }
-/** O banco corta nomes compridos em tamanhos diferentes: "VIOLETA M" e "VIOLETA MIORI" são o mesmo lugar. */
+/** O banco corta nomes compridos em tamanhos diferentes: "PADARIA DO B" e "PADARIA DO BAIRRO" são o mesmo lugar. */
 export function porLugar(itens) {
   const g = new Map();
   for (const i of itens) { const n = lugar(i), k = [...g.keys()].find((x) => x === n || (Math.min(x.length, n.length) >= 10 && (x.startsWith(n) || n.startsWith(x)))) ?? n; if (!g.has(k)) g.set(k, []); g.get(k).push(i); }
