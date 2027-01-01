@@ -39,3 +39,4 @@ nav{padding-left:10px;padding-right:10px;gap:4px}nav button{padding:8px 2px}
 .meses details>.item{padding-left:14px}
 .caminho>.nota:first-child{padding-top:0}.caminho>.nota:first-child::before{display:none}.paga.mexendo::after{top:32px}.corrigir{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 0 10px}.corrigir p{flex-basis:100%}.corrigir .curto{padding:8px 18px}.corrigir .leve{padding:8px 0}.ok.neutro{background:var(--neutro);color:var(--texto);padding:12px 16px}
 .lista>.linha:first-child{border-top:0;padding-top:0}
+.semparcela{border-bottom:1px solid var(--trilho);padding:12px 0}.semparcela .linha>:first-child{font-weight:600}.semparcela .cinza{font-weight:400}.semparcela:last-child{border-bottom:0}.semparcela .valor{white-space:normal;text-align:right;max-width:45%}

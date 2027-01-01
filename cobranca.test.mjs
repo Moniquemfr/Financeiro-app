@@ -55,3 +55,7 @@ test('mês escolhido: separa certo de costuma, sem somar duas vezes o que está 
   const p = m.resumoMes(d, true); a.deepEqual([p.total, p.fixas.length, p.cartoes.length, p.usuais.length], [100, 0, 0, 0]);
 });
 test('mês atual vira 3 dias antes e atravessa o ano', () => { a.equal(m.mesAtual('2026-12-28'), '2026-12'); a.equal(m.mesAtual('2026-12-29'), '2027-01'); a.equal(m.somarMes('2027-01', -1), '2026-12'); a.equal(m.somarMes('2027-11', 3), '2028-02'); });
+test('cartão sem parcela aparece no mês, com a última fatura fora da soma', () => {
+  const r = m.resumoMes({ contas: [], habituais: [], previstas: [{ grupo: 'cartao', cartao: 'X', centavos: 10 }], cartoes: [{ nome: 'Z', ultima: 900, ultimaEm: '2027-01', dia: 5 }, { nome: 'X', ultima: 700, ultimaEm: '2027-01', dia: 3 }] });
+  a.deepEqual(r.cartoes.map((c) => [c.nome, c.centavos, c.ultima, c.itens.length]), [['X', 10, 700, 1], ['Z', 0, 900, 0]]); a.equal(r.total, 10);
+});

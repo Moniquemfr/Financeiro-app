@@ -62,10 +62,11 @@ export function resumoFuturo({ inicio, series }) {
   return { meses, alivio, cartoes, salario: series.filter((s) => s.grupo === 'salario').reduce((s, x) => s + (x.meses[inicio] ?? 0), 0) };
 }
 /** Um mês escolhido. Separa o que já é certo (registrado e parcelas) do que só costuma vir, para não misturar. */
-export function resumoMes({ contas, previstas, habituais }, passado = false) {
+export function resumoMes({ contas, previstas, habituais, cartoes: conhecidos = [] }, passado = false) {
   const soma = (l) => l.reduce((s, x) => s + (x.noCartao ? 0 : x.centavos ?? 0), 0), prev = passado ? [] : previstas, usuais = passado ? [] : habituais;
   const fixas = prev.filter((x) => x.grupo !== 'cartao').sort((a, b) => b.centavos - a.centavos), deCartao = prev.filter((x) => x.grupo === 'cartao');
-  const cartoes = [...new Set(deCartao.map((x) => x.cartao))].map((nome) => { const itens = deCartao.filter((x) => x.cartao === nome); return { nome, itens, centavos: soma(itens) }; }).sort((a, b) => b.centavos - a.centavos);
+  // Todo cartão em uso aparece, mesmo sem parcela: a última fatura é só referência e não entra na soma.
+  const cartoes = [...new Set([...deCartao.map((x) => x.cartao), ...(passado ? [] : conhecidos.map((x) => x.nome))])].map((nome) => { const itens = deCartao.filter((x) => x.cartao === nome), k = conhecidos.find((x) => x.nome === nome); return { nome, itens, centavos: soma(itens), ultima: k?.ultima ?? null, ultimaEm: k?.ultimaEm ?? null, dia: k?.dia ?? null }; }).sort((a, b) => b.centavos - a.centavos || (b.ultima ?? 0) - (a.ultima ?? 0));
   const certo = soma(contas) + soma(prev), costuma = soma(usuais);
   return { fixas, cartoes, usuais, certo, costuma, total: certo + costuma, pago: soma(contas.filter((c) => c.paga)), semValor: usuais.filter((x) => x.centavos == null).length };
 }

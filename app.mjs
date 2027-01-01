@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=24'; import { criarApi, SemSessao } from './api.mjs?v=24';
-import * as R from './cobranca.mjs?v=24';
+import { config } from './config.mjs?v=25'; import { criarApi, SemSessao } from './api.mjs?v=25';
+import * as R from './cobranca.mjs?v=25';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {};
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -69,11 +69,11 @@ function outroMes() {
   const atual = R.mesAtual(hoje()), passado = mesVer < atual, d = mesDados[mesVer], topo = [el('h1', {}, 'Meu mês'), meses(), aviso()];
   if (!d) return [topo, !erro && el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(() => verMes(mesVer)), 'forte')];
   const r = R.resumoMes(d, passado), bloco = (titulo, total, nota, ...f) => el('section', { class: 'cartao lista' }, linha(el('h2', {}, titulo), total), nota && el('p', { class: 'cinza' }, nota), f);
-  const quandoPaga = (c) => sub(c.paga ? 'Paga' : 'Sem confirmação', c.vence && R.dataTexto(c.vence).split(', ')[1]), vazio = !d.contas.length && !r.fixas.length && !r.cartoes.length && !r.usuais.length;
+  const ultimas = r.cartoes.reduce((s, c) => s + (c.ultima ?? 0), 0), quandoPaga = (c) => sub(c.paga ? 'Paga' : 'Sem confirmação', c.vence && R.dataTexto(c.vence).split(', ')[1]), vazio = !d.contas.length && !r.fixas.length && !r.cartoes.length && !r.usuais.length;
   return [topo, el('div', {}, el('p', { class: 'cinza' }, maius(R.mesTexto(mesVer))), el('div', { class: 'grande' }, passado ? R.brl(r.pago) : `≈ ${R.brl(r.total)}`), el('p', { class: 'cinza' }, vazio ? 'Nada anotado para este mês.' : passado ? 'Pago, contando só o que tem valor anotado.' : 'Já previsto. Aumenta quando as faturas fecharem.')),
     d.contas.length > 0 && bloco(passado ? 'Contas do mês' : 'Já registradas', '', null, d.contas.map((c) => linha(nomeCurto(c.nome), c.centavos == null ? 'Sem valor' : R.brl(c.centavos), passado || c.paga ? quandoPaga(c) : c.vence && maius(R.dataTexto(c.vence))))),
     r.fixas.length > 0 && bloco('Acordos e consórcios', R.brl(r.fixas.reduce((s, x) => s + x.centavos, 0)), null, r.fixas.map((x) => linha(x.nome, R.brl(x.centavos), sub(x.total && `${x.total - x.faltam + 1} de ${x.total}`, x.ultima && 'última parcela')))),
-    r.cartoes.length > 0 && el('section', { class: 'cartao' }, linha(el('h2', {}, 'Cartões'), R.brl(r.cartoes.reduce((s, x) => s + x.centavos, 0))), el('p', { class: 'cinza' }, 'Só as parcelas que você já tem. Toque para ver quais.'), el('div', { class: 'meses' }, r.cartoes.map((c) => el('details', {}, el('summary', {}, linha(c.nome, R.brl(c.centavos))), c.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.total && `${i.total - i.faltam + 1} de ${i.total}`, i.ultima && 'última parcela'))))))),
+    r.cartoes.length > 0 && el('section', { class: 'cartao' }, linha(el('h2', {}, 'Cartões'), R.brl(r.cartoes.reduce((s, x) => s + x.centavos, 0))), el('p', { class: 'cinza' }, `Só as parcelas que já tenho anotadas.${ultimas ? ` As últimas faturas somaram ${R.brl(ultimas)}.` : ''}`), el('div', { class: 'meses' }, r.cartoes.map((c) => { const info = sub(c.dia && `Perto do dia ${c.dia}`, c.ultima != null && `${R.mesTexto(c.ultimaEm).split(' ')[0]} foi ${R.brl(c.ultima)}`); return c.itens.length ? el('details', {}, el('summary', {}, linha(c.nome, R.brl(c.centavos), info)), c.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.total && `${i.total - i.faltam + 1} de ${i.total}`, i.ultima && 'última parcela')))) : el('div', { class: 'semparcela' }, linha(c.nome, el('span', { class: 'cinza pequeno' }, 'Sem parcela anotada'), info)); }))),
     r.usuais.length > 0 && bloco('Costumam vir todo mês', `≈ ${R.brl(r.costuma)}`, 'Usei o último valor conhecido. Pode mudar.', r.usuais.map(daqui)),
     botao(`Voltar para ${R.mesTexto(atual).split(' ')[0]}`, () => irMes(atual))];
 }
