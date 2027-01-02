@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=36'; import { criarApi, SemSessao } from './api.mjs?v=36';
-import * as R from './cobranca.mjs?v=36'; import * as G from './gastos.mjs?v=36';
+import { config } from './config.mjs?v=37'; import { criarApi, SemSessao } from './api.mjs?v=37';
+import * as R from './cobranca.mjs?v=37'; import * as G from './gastos.mjs?v=37';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null, mamae = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -248,7 +248,8 @@ function parcelas() {
     d.lista.length ? el('section', { class: 'cartao' }, el('h2', {}, d.futuro ? 'De quais cartões' : 'Cada cartão'), el('p', { class: 'cinza' }, 'Toque para abrir.'), el('div', { class: 'meses' }, d.lista.map(abre))) : el('p', { class: 'cinza' }, 'Nenhuma fatura anotada neste mês.')];
 }
 const verFuturo = async () => { if (espaco) { const [f, t] = await Promise.all([api.futuro(espaco.id), api.faturas(espaco.id)]); futuro = f; faturas = t; } };
-const verPainel = async () => { if (espaco) [resumo, futuro, mamae] = await Promise.all([api.resumo(espaco.id), api.futuro(espaco.id), api.mamae(espaco.id, R.mesAtual(hoje()))]); };
+const verMamae = async () => { const m = R.mesAtual(hoje()), [agora, depois] = await Promise.all([m, R.somarMes(m, 1)].map((x) => api.mamae(espaco.id, x))); return { agora, depois }; };
+const verPainel = async () => { if (espaco) [resumo, futuro, mamae] = await Promise.all([api.resumo(espaco.id), api.futuro(espaco.id), verMamae()]); };
 const medidor = (parte, todo, rotuloTexto) => { const b = el('div', { class: 'cheio' }), v = todo > 0 ? Math.min(100, Math.round(parte / todo * 100)) : 0; b.style.width = `${v}%`; return el('div', { class: 'medidor', role: 'img', 'aria-label': `${rotuloTexto}: ${v}%` }, b); };
 const grafico = (g) => { const maior = Math.max(1, ...g.barras.map((b) => b.centavos)); return el('details', {}, el('summary', {}, linha(g.titulo, '')), g.barras.map((b) => { const x = el('div', { class: 'barra' }); x.style.width = `${Math.max(b.centavos ? 3 : 0, b.centavos / maior * 100)}%`; return el('div', { class: 'item' }, linha(b.nome, R.brl(b.centavos)), x); })); };
 // Conta vencendo tem a vez do azul; nesse caso a sugestão da análise fica neutra.
@@ -265,9 +266,15 @@ function analise(a, atual, neutra) {
     el('section', { class: 'cartao' }, el('p', { class: 'cinza pequeno' }, `Análise de ${R.dataTexto(a.em).split(', ')[1]}, feita pelo ${{ claude: 'Claude', chatgpt: 'ChatGPT', dot: 'Dot' }[a.origem]}`), el('h2', {}, c.titulo), el('p', {}, c.resumo),
       el('div', { class: 'meses' }, c.pontos.map((p) => el('details', {}, el('summary', {}, linha(p.titulo, '')), el('p', { class: 'cinza' }, p.texto))), (c.graficos ?? []).map(grafico), c.faltou?.length > 0 && el('details', {}, el('summary', {}, linha('O que faltou nesta análise', '')), el('ul', { class: 'cinza' }, c.faltou.map((f) => el('li', {}, f))))))];
 }
-const contasMamae = (m) => el('section', { class: 'cartao' }, el('h2', {}, 'Contas da mamãe'), el('p', { class: 'cinza' }, `Em ${nomeMes(m.mes)}. Já estão dentro das suas contas, não somam de novo.`), el('div', { class: 'grande' }, R.brl(m.total)),
-  m.itens.some((i) => !i.comeca) ? m.itens.filter((i) => !i.comeca).map((i) => el('div', { class: 'item' }, linha(i.nome, i.centavos == null ? 'Sem valor' : R.brl(i.centavos), [i.onde, i.parcela && `parcela ${i.parcela} de ${i.parcelas}`].filter(Boolean).join(', ')))) : el('p', { class: 'cinza' }, 'Nenhuma conta dela neste mês.'),
-  m.depois > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Ainda vem depois'), el('strong', {}, R.brl(m.depois))), m.itens.filter((i) => i.depois > 0).map((i) => linha(i.nome, R.brl(i.depois), i.comeca ? `${i.onde}, vem em ${nomeMes(i.comeca)}` : `Até ${R.mesTexto(i.ate)}`))));
+const contasMamae = ({ agora: m, depois: p }) => {
+  const v = (n) => n == null ? '–' : R.brl(n), quando = (i) => i.comeca ? `começa em ${nomeMes(i.comeca)}` : i.parcela ? `parcela ${i.parcela} de ${i.parcelas}` : '', fim = (i) => i.depois > 0 && i.parcelas > 1 ? `até ${nomeMes(i.ate).slice(0, 3)}/${i.ate.slice(0, 4)}` : '';
+  const sobre = (i) => maius(sub(i.onde, i.parcelas === 1 && i.comeca ? `vem em ${nomeMes(i.comeca)}` : quando(i), fim(i)) || ' ');
+  return el('section', { class: 'cartao' }, el('h2', {}, 'Contas da mamãe'), el('p', { class: 'cinza' }, 'O que é dela nos seus cartões. Já está dentro das suas contas, não soma de novo.'),
+    el('p', { class: 'cinza sobe' }, `Dela em ${nomeMes(m.mes)}`), el('div', { class: 'grande' }, R.brl(m.total)), linha(`Dela em ${nomeMes(p.mes)}`, R.brl(p.total)),
+    m.itens.length ? el('table', { class: 'tabela' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Conta'), el('th', { scope: 'col' }, maius(nomeMes(m.mes))), el('th', { scope: 'col' }, 'Ainda vem'))),
+      el('tbody', {}, m.itens.map((i) => [el('tr', {}, el('th', { scope: 'row' }, i.nome), el('td', {}, v(i.centavos)), el('td', {}, v(i.depois || null))), el('tr', { class: 'nota' }, el('td', { colSpan: 3 }, sobre(i)))])),
+      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, 'Total'), el('td', {}, R.brl(m.total)), el('td', {}, R.brl(m.depois))))) : el('p', { class: 'cinza' }, 'Nenhuma conta dela anotada.'));
+};
 function painel() {
   if (!resumo) return [el('h1', {}, 'Finanças'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verPainel), 'forte')];
   const r = resumo, mes = R.mesTexto(r.mes).split(' ')[0], [a, ...antigas] = r.analises, sobra = r.renda && r.renda - r.total, acabam = futuro.series.filter((s) => s.cartao && s.ate === r.mes && s.total !== 1);

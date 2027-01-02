@@ -48,3 +48,9 @@ button.voltar{align-self:flex-start;padding:0;text-decoration:none}.modos{displa
 .dash .parte{margin-top:12px}.dash .parte .barra{margin-top:6px}.dash h2{margin-top:22px}
 .selo{display:inline-block;border-radius:20px;padding:2px 10px;margin:2px 8px 2px 0;font-weight:600;background:var(--neutro);color:var(--texto)}.selo.pago{background:#e0f0e6;color:#1d5c37}.selo.azul{background:#dcebf5;color:var(--acao)}.selo.vencido{background:#f9e1df;color:#8f1512}.barra.vencido{background:var(--vencida)}.depois{border-top:1px solid var(--trilho);margin-top:16px;padding-top:14px}.dash .linha{border:0;padding:5px 0}.dash .medidor{margin:12px 0 8px}.sobe{margin-top:12px}.meses .sobe{padding-left:14px}
 .faixas{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:12px 0}.faixas>div{flex-basis:0}.f-atraso{background:var(--vencida)}.f-curto{background:var(--texto)}.f-longo{background:var(--anel)}.marca{background:none;display:inline-flex;align-items:center;gap:8px}.marca::before{content:'';width:12px;height:12px;border-radius:3px;background:var(--anel)}.marca.f-atraso::before{background:var(--vencida)}.marca.f-curto::before{background:var(--texto)}.medidor.fino{height:8px;border-radius:4px}.cartao.perigo{border-color:var(--vencida)}.perigo h2,.perigo strong{color:var(--vencida)}.lista>.total{padding:12px 0}.lista>.total .linha{border:0;padding:0}
+.tabela{width:100%;border-collapse:collapse;margin-top:16px;font-size:.94rem}
+.tabela th{text-align:left;font-weight:400;padding:10px 0 0;line-height:1.25}
+.tabela td{text-align:right;white-space:nowrap;padding:10px 0 0 10px;vertical-align:top;font-variant-numeric:tabular-nums}
+.tabela thead th{opacity:.75;font-size:.86rem;padding:0 0 4px}.tabela thead th+th{text-align:right;padding-left:10px}
+.tabela .nota td{text-align:left;white-space:normal;padding:2px 0 10px;opacity:.75;font-size:.86rem;border-bottom:1px solid #D9E6EA}
+.tabela tfoot th,.tabela tfoot td{font-weight:700;padding-top:12px}
