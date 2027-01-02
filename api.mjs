@@ -43,7 +43,7 @@ export function criarApi({ config, fetchImpl = (...a) => fetch(...a), guarda = l
     async confirmar(email, texto) { const a = lerAcesso(texto); if (!a) throw Error('Não reconheci. Cole o código ou o link inteiro do e-mail.'); const r = await post('/auth/v1/verify', a.token_hash ? a : { type: 'email', email, token: a.token }); if (!r.ok) throw Error('Código ou link vencido, ou já usado. Peça outro.'); salvar(await r.json()); },
     async sair() { const t = s?.access_token; salvar(null); if (t) await post('/auth/v1/logout?scope=local', {}, t).catch(() => {}); },
     espacos: () => rpc('financeiro_espacos'), dividas: (w) => rpc('app_dividas', { p_workspace: w }), resumo: (w) => rpc('app_resumo', { p_workspace: w }), renda: (w, c) => rpc('app_renda', { p_workspace: w, p_centavos: c }), analiseFeita: (w, a, f) => rpc('app_analise_feita', { p_workspace: w, p_analise: a, p_feita: f }),
-    futuro: (w) => rpc('app_futuro', { p_workspace: w }), painel: (w) => rpc('app_painel', { p_workspace: w }),
+    futuro: (w) => rpc('app_futuro', { p_workspace: w }), painel: (w) => rpc('app_painel', { p_workspace: w }), mamae: (w, m) => rpc('app_mamae', { p_workspace: w, p_mes: m }),
     pagar: (w, c) => rpc('app_marcar_pago', { p_workspace: w, p_conta: c }), preencher: (w, c, centavos, vence) => rpc('app_preencher', { p_workspace: w, p_conta: c, p_centavos: centavos, p_vence: vence }),
     mes: (w, m) => rpc('app_mes', { p_workspace: w, p_mes: m }),
     faturas: (w) => rpc('app_faturas', { p_workspace: w }), fatura: (w, f) => rpc('app_fatura', { p_workspace: w, p_fatura: f }),
