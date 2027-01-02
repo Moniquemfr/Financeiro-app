@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=34'; import { criarApi, SemSessao } from './api.mjs?v=34';
-import * as R from './cobranca.mjs?v=34'; import * as G from './gastos.mjs?v=34';
+import { config } from './config.mjs?v=35'; import { criarApi, SemSessao } from './api.mjs?v=35';
+import * as R from './cobranca.mjs?v=35'; import * as G from './gastos.mjs?v=35';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null, mamae = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -277,13 +277,14 @@ function painel() {
   return [el('h1', {}, 'Finanças'), aviso(), agora,
     el('section', { class: 'cartao' }, el('p', { class: 'cinza' }, `Contas de ${mes}: já pago`), el('div', { class: 'grande' }, `${r.total ? Math.round(r.pago / r.total * 100) : 0}%`), medidor(r.pago, r.total, 'Contas pagas'),
       linha('Pago', R.brl(r.pago), `${r.npagas} de ${r.n} contas`), linha('Falta', R.brl(r.total - r.pago), r.semValor > 0 && `Mais ${r.semValor} sem valor ou sem data`)),
-    a && analise(a, true, !!agora), mamae && contasMamae(mamae),
+    a && analise(a, true, !!agora),
     el('section', { class: 'cartao' }, r.renda ? [el('p', { class: 'cinza' }, sobra >= 0 ? `Sobra de ${mes}, depois das contas` : `Em ${mes}, as contas passam da renda em`), el('div', { class: 'grande' }, R.brl(Math.abs(sobra))), el('p', { class: 'cinza' }, `Entram ${R.brl(r.renda)} e as contas somam ${R.brl(r.total)}. Mercado, gasolina e Pix do dia a dia não estão descontados.`), botao('Mudar quanto entra', () => { renda = true; desenhar(); scrollTo(0, 0); }, 'leve')]
       : [el('h2', {}, 'Quanto sobra no mês?'), el('p', { class: 'cinza' }, 'Falta só dizer quanto entra. O app faz a conta.'), botao('Colocar quanto entra', () => { renda = true; desenhar(); scrollTo(0, 0); })]),
     (r.progresso.length > 0 || acabam.length > 0) && el('section', { class: 'cartao' }, el('h2', {}, 'Falta pouco'), acabam.length > 0 && el('p', {}, `${acabam.length === 1 ? 'Uma compra no cartão termina' : `${acabam.length} compras no cartão terminam`} em ${mes}: `, el('strong', {}, `${R.brl(acabam.reduce((t, s) => t + s.valor, 0))} a menos por mês`), '.'),
       r.progresso.map((p) => el('div', { class: 'item' }, linha(p.nome, `${Math.round((p.total - p.faltam) / p.total * 100)}%`, p.faltam === 1 ? 'Falta 1 parcela' : `Faltam ${p.faltam} de ${p.total} parcelas`), medidor(p.total - p.faltam, p.total, p.nome)))),
     el('section', { class: 'cartao' }, el('h2', {}, a ? 'Quer uma análise nova?' : 'Peça sua primeira análise'), el('p', { class: 'cinza' }, 'Copie o pedido e cole no Claude ou no ChatGPT. Quando ele salvar, a análise aparece aqui.'), botao('Copiar pedido', async (b) => { try { await navigator.clipboard.writeText(r.pedido); b.textContent = 'Copiado. Agora cole na IA'; } catch { b.replaceWith(el('p', { class: 'cinza' }, r.pedido)); } })),
-    antigas.length > 0 && [el('h2', {}, 'Análises anteriores'), el('div', { class: 'meses' }, antigas.map((x) => el('details', {}, el('summary', {}, linha(x.conteudo.titulo, '', R.dataTexto(x.em).split(', ')[1])), analise(x, false))))]];
+    antigas.length > 0 && [el('h2', {}, 'Análises anteriores'), el('div', { class: 'meses' }, antigas.map((x) => el('details', {}, el('summary', {}, linha(x.conteudo.titulo, '', R.dataTexto(x.em).split(', ')[1])), analise(x, false))))],
+    mamae && contasMamae(mamae)];
 }
 async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = mamae = devo = mesVer = null; mesDados = {}; faturas = fat = null; renda = false; aba = 'painel'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = mesVer = fat = filtro = mesCartao = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); } });
