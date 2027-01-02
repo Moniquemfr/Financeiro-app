@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=32'; import { criarApi, SemSessao } from './api.mjs?v=32';
-import * as R from './cobranca.mjs?v=32'; import * as G from './gastos.mjs?v=32';
+import { config } from './config.mjs?v=33'; import { criarApi, SemSessao } from './api.mjs?v=33';
+import * as R from './cobranca.mjs?v=33'; import * as G from './gastos.mjs?v=33';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -188,29 +188,30 @@ function dinheiroCurto() {
     el('p', { class: 'cinza' }, 'É uma sugestão. Quem decide é você.'), voltar];
 }
 // Tudo o que se deve, em grupos. Fora do total: consignado, que já sai do salário, e consórcio, que é compromisso longo.
+// Dívidas pela natureza: atrasado, curto prazo (eu pago, acaba em meses) e longo prazo (anos). Consórcio tem quadro próprio, fora do total.
 function dividas() {
-  if (!devo || !futuro) return [el('h1', {}, 'Dívidas'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verDividas), 'forte')];
-  const juro = (d) => d.centavos != null && d.juroMes > 0 ? Math.round(d.centavos * d.juroMes / 100) : 0, ate = (m) => m && `até ${R.mesTexto(m)}`, soma = (l) => l.reduce((t, x) => t + (x.centavos ?? 0), 0), faltam = (n) => n === 1 ? 'Falta 1' : `Faltam ${n}`;
-  const cartoes = devo.filter((d) => d.grupo === 'cartao').map((d) => ({ ...d, linhas: [d.sem && 'Fatura do mês sem valor. Preencha em Meu mês.', d.aberta > 0 && `Fatura em aberto: ${R.brl(d.aberta)}`, d.parcelas > 0 && `${d.aberta > 0 ? `Parcelas a vencer: ${R.brl(d.parcelas)}, ` : 'Só parcelas a vencer, '}${ate(d.ate)}`, d.mae > 0 && `${R.brl(d.mae)} são de compra feita para outra pessoa`] }));
-  const acordos = devo.filter((d) => d.grupo === 'acordo').map((d) => ({ ...d, linhas: [d.faltam && `${faltam(d.faltam)} de ${R.brl(d.valor)}, ${ate(d.ate)}`, d.aviso] }));
-  const todos = dados.dividas.map((d) => ({ ...d, linhas: [juro(d) ? `Cerca de ${R.brl(juro(d))} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : 'Juro a confirmar', d.observacao] }));
-  const doSalario = (d) => /^Desconta do salário/.test(d.observacao ?? ''), emprestimos = todos.filter((d) => !doSalario(d)), consignados = todos.filter(doSalario);
-  // conta atrasada que não é cartão nem acordo (essas já estão nos seus grupos)
-  const atrasadas = dados.contas.filter((c) => venceu(c) && !c.noCartao && !/^(FAT-|IPTU-ACORDO|ACORDO-)/.test(c.id)).map((c) => ({ nome: c.nome, centavos: c.centavos, linhas: [maius(R.quando(c, hoje()))] }));
-  const grupos = [['Atrasado', atrasadas, 'vencido'], ['Cartões', cartoes], ['Acordos', acordos], ['Empréstimos', emprestimos]].filter(([, l]) => l.length), total = grupos.reduce((t, [, l]) => t + soma(l), 0), custoSalario = consignados.reduce((t, d) => t + juro(d), 0), custo = emprestimos.reduce((t, d) => t + juro(d), 0), porMes = (g) => futuro.series.filter((x) => x.grupo === g).reduce((t, x) => t + x.valor, 0), conferir = grupos.flatMap(([, l]) => l).filter((d) => d.centavos == null).length;
-  const consorcios = futuro.series.filter((x) => x.grupo === 'consorcio').map((x) => ({ nome: x.nome, centavos: x.valor, linhas: [maius(ate(x.ate))] }));
-  const item = (d) => el('div', { class: 'item' }, linha(d.nome, d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), d.linhas.filter(Boolean).map((x) => el('p', { class: 'cinza pequeno' }, x)));
-  const quadro = (nome, l, nota, valorTopo, extra) => l.length > 0 && el('section', { class: 'cartao lista' }, linha(el('h2', {}, nome), R.brl(valorTopo ?? soma(l))), nota && el('p', { class: 'cinza' }, nota), [...l].sort((x, y) => (y.centavos ?? -1) - (x.centavos ?? -1)).map(item), extra);
-  if (!grupos.length && !consorcios.length && !consignados.length) return [el('h1', {}, 'Dívidas'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma dívida anotada.')];
+  if (!devo) return [el('h1', {}, 'Dívidas'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verDividas), 'forte')];
+  const de = (g) => devo.filter((d) => d.grupo === g), soma = (l, f = (x) => x.centavos) => l.reduce((t, x) => t + (f(x) ?? 0), 0), ate = (m) => `acaba em ${R.mesTexto(m)}`, juro = (d) => d.centavos != null && d.juroMes > 0 ? Math.round(d.centavos * d.juroMes / 100) : 0, valor = (d) => d.centavos == null ? 'A confirmar' : R.brl(d.centavos);
+  const consignados = de('consignado'), consorcios = de('consorcio'), cartoes = de('cartao'), acordos = de('acordo'), emprestimos = dados.dividas.filter((d) => !/^Desconta do salário/.test(d.observacao ?? ''));
+  // conta atrasada que não é cartão nem acordo: essas já estão nos seus grupos
+  const atrasadas = dados.contas.filter((c) => venceu(c) && !c.noCartao && !/^(FAT-|IPTU-ACORDO|ACORDO-)/.test(c.id)), atrasado = soma(atrasadas), curto = soma(cartoes) + soma(acordos), longo = soma(consignados) + soma(emprestimos), total = atrasado + curto + longo, aberta = cartoes.filter((c) => c.aberta > 0), conferir = [...cartoes, ...acordos, ...emprestimos].filter((d) => d.centavos == null).length;
+  if (!atrasadas.length && !devo.length && !emprestimos.length) return [el('h1', {}, 'Dívidas'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma dívida anotada.')];
+  const item = (d, ...notas) => el('div', { class: 'item' }, linha(d.nome, valor(d)), notas.filter(Boolean).map((x) => el('p', { class: 'cinza pequeno' }, x)));
+  const ficha = (d) => { const b = el('div', { class: 'cheio' }); b.style.width = `${d.total ? Math.round(d.pagas / d.total * 100) : 0}%`; return el('div', { class: 'item' }, linha(d.nome.replace(/ · R\$ [\d.,]+(?= ·|$)/, ''), valor(d)), el('div', { class: 'medidor fino', role: 'img', 'aria-label': `${d.pagas} de ${d.total} parcelas pagas` }, b), el('p', { class: 'cinza pequeno' }, `${d.pagas} de ${d.total} parcelas pagas, ${R.brl(d.valor)} por mês, ${ate(d.ate)}.`)); };
+  const quadro = (titulo, v, nota, filhos, classe = '') => el('section', { class: `cartao lista ${classe}` }, linha(el('h2', {}, titulo), el('strong', {}, R.brl(v))), nota && el('p', { class: 'cinza' }, nota), filhos);
+  const faixa = (v, k) => { if (!(v > 0)) return null; const b = el('div', { class: k }); b.style.flexGrow = String(Math.max(v, total * 0.02)); return b; }, jc = soma(consignados, juro), je = soma(emprestimos, juro);
   return [el('h1', {}, 'Dívidas'), aviso(),
-    el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Tudo que eu devo'), el('div', { class: 'grande' }, R.brl(total + soma(consignados))),
-      grupos.length > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Eu preciso pagar'), el('strong', {}, R.brl(total))), grupos.map(([n, l, k]) => parte(n, soma(l), total, k)), conferir > 0 && el('p', { class: 'cinza sobe' }, `Mais ${conferir} a confirmar, fora da soma.`)),
-      consignados.length > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Já desconta do salário'), el('strong', {}, R.brl(soma(consignados)))), el('p', { class: 'cinza' }, `${consignados.length} ${consignados.length === 1 ? 'consignado' : 'consignados'}, ${R.brl(porMes('salario'))} por mês. Você não precisa separar dinheiro.`)),
-      consorcios.length > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Consórcios'), el('strong', {}, `${R.brl(porMes('consorcio'))} por mês`)), el('p', { class: 'cinza' }, 'Só o valor do mês. As parcelas futuras não estão somadas acima.'))),
-    grupos.map(([n, l]) => quadro(n, l, n === 'Atrasado' ? 'Comece por aqui. O valor pode subir com os dias.' : n === 'Cartões' ? 'Fatura em aberto mais as parcelas que faltam.' : n === 'Empréstimos' && custo > 0 ? `Custam cerca de ${R.brl(custo)} de juros por mês.` : null, null, n === 'Cartões' && botao('Abrir Cartões', () => { aba = 'parcelas'; mesCartao = null; desenhar(); scrollTo(0, 0); tentar(verFuturo); }, 'leve curto'))),
-    quadro('Consórcios', consorcios, 'Valor por mês.'), quadro('Consignados', consignados, `Saldo que falta. Já desconta do salário.${custoSalario > 0 ? ` Custam cerca de ${R.brl(custoSalario)} de juros por mês.` : ''}`)];
+    el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Total das minhas dívidas'), el('div', { class: 'grande' }, R.brl(total)), el('div', { class: 'faixas', role: 'img', 'aria-label': 'Atrasado, curto e longo prazo' }, faixa(atrasado, 'f-atraso'), faixa(curto, 'f-curto'), faixa(longo, 'f-longo')),
+      atrasado > 0 && linha(el('span', { class: 'marca f-atraso' }, 'Atrasado'), R.brl(atrasado)), curto > 0 && linha(el('span', { class: 'marca f-curto' }, 'Curto prazo'), R.brl(curto)), longo > 0 && linha(el('span', { class: 'marca f-longo' }, 'Longo prazo'), R.brl(longo)), conferir > 0 && el('p', { class: 'cinza sobe' }, `Mais ${conferir} a confirmar, fora da soma.`)),
+    atrasadas.length > 0 && quadro('Atrasado', atrasado, 'Pagar primeiro. O valor pode subir com os dias.', atrasadas.map((c) => item(c, maius(R.quando(c, hoje())))), 'perigo'),
+    (cartoes.length > 0 || acordos.length > 0) && quadro('Curto prazo', curto, 'Eu pago, e acaba em meses.', [
+      cartoes.length > 0 && el('button', { type: 'button', class: 'total seta', onclick: () => { aba = 'parcelas'; mesCartao = null; desenhar(); scrollTo(0, 0); tentar(verFuturo); } }, linha('Cartões', R.brl(soma(cartoes)), sub(aberta.length > 0 && `Em aberto: ${aberta.map((c) => c.nome).join(', ')}`, 'parcelas futuras').replace(/^p/, 'P'))),
+      acordos.map((d) => item(d, d.faltam && `${d.faltam === 1 ? 'Falta 1' : `Faltam ${d.faltam}`} de ${R.brl(d.valor)}, até ${R.mesTexto(d.ate)}`, d.aviso))]),
+    consignados.length > 0 && quadro('Consignados', soma(consignados), `Longo prazo. Já desconta do salário: ${R.brl(soma(consignados, (d) => d.valor))} por mês${jc > 0 ? `, cerca de ${R.brl(jc)} só de juros` : ''}.${consignados[0].dataSaldo ? ` Saldo de ${R.dataTexto(consignados[0].dataSaldo).split(', ')[1]}.` : ''}`, consignados.map(ficha)),
+    emprestimos.length > 0 && quadro('Empréstimos', soma(emprestimos), je > 0 && `Longo prazo. Custam cerca de ${R.brl(je)} de juros por mês.`, emprestimos.map((d) => item(d, juro(d) ? `Cerca de ${R.brl(juro(d))} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : 'Juro a confirmar', d.observacao))),
+    consorcios.length > 0 && quadro('Consórcios', soma(consorcios), `Parcelas que faltam, a preço de hoje: ${R.brl(soma(consorcios, (d) => d.valor))} por mês. Fica fora do total lá de cima.`, consorcios.map(ficha))];
 }
-const verDividas = async () => { if (espaco) [devo, futuro] = await Promise.all([api.dividas(espaco.id), api.futuro(espaco.id)]); };
+const verDividas = async () => { if (espaco) devo = await api.dividas(espaco.id); };
 let filtro = null;
 // Um quadro por tipo, e um tipo de número por quadro: total que falta ou valor por mês, nunca os dois juntos.
 const nomeMes = (m) => R.mesTexto(m).split(' ')[0];
@@ -220,7 +221,6 @@ function mesAMes(r) {
   return el('div', { class: 'meses' }, meses.map((x, k) => { const barra = el('div', { class: 'barra' }); barra.style.width = `${Math.max(3, x.total / maior * 100)}%`;
     return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || !k ? R.mesTexto(x.mes) : nomeMes(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.numero && `${i.numero} de ${i.total}`, i.ultima && 'última parcela')))); }));
 }
-const parte = (nome, v, total, classe = '') => { if (!(v > 0)) return null; const b = el('div', { class: `barra ${classe}` }); b.style.width = `${Math.max(3, v / Math.max(1, total) * 100)}%`; return el('div', { class: 'parte' }, linha(nome, R.brl(v)), b); };
 const selo = (f) => { if (!f) return null; const atrasada = f.situacao === 'aberta' && f.vence && f.vence < hoje(), dia = (d) => Number(d.slice(8));
   const [classe, texto] = f.situacao === 'paga' ? ['pago', 'Paga'] : atrasada ? ['vencido', 'Vencida'] : f.situacao === 'agendada' ? ['azul', `Agendada, dia ${dia(f.agendada)}`] : f.situacao === 'aberta' ? ['azul', f.vence ? `Falta pagar, dia ${dia(f.vence)}` : 'Falta pagar'] : ['', 'Sem confirmação']; return el('span', { class: `selo ${classe}` }, texto); };
 function umCartao() {
