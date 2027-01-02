@@ -54,3 +54,4 @@ button.voltar{align-self:flex-start;padding:0;text-decoration:none}.modos{displa
 .tabela thead th{opacity:.75;font-size:.86rem;padding:0 0 4px}.tabela thead th+th{text-align:right;padding-left:10px}
 .tabela .nota td{text-align:left;white-space:normal;padding:2px 0 10px;opacity:.75;font-size:.86rem;border-bottom:1px solid #D9E6EA}
 .tabela tfoot th,.tabela tfoot td{font-weight:700;padding-top:12px}
+.f-cons{background:var(--acao)}.marca.f-cons{background:none}.marca.f-cons::before{background:var(--acao)}
