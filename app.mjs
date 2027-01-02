@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=31'; import { criarApi, SemSessao } from './api.mjs?v=31';
-import * as R from './cobranca.mjs?v=31'; import * as G from './gastos.mjs?v=31';
+import { config } from './config.mjs?v=32'; import { criarApi, SemSessao } from './api.mjs?v=32';
+import * as R from './cobranca.mjs?v=32'; import * as G from './gastos.mjs?v=32';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -203,10 +203,12 @@ function dividas() {
   const quadro = (nome, l, nota, valorTopo, extra) => l.length > 0 && el('section', { class: 'cartao lista' }, linha(el('h2', {}, nome), R.brl(valorTopo ?? soma(l))), nota && el('p', { class: 'cinza' }, nota), [...l].sort((x, y) => (y.centavos ?? -1) - (x.centavos ?? -1)).map(item), extra);
   if (!grupos.length && !consorcios.length && !consignados.length) return [el('h1', {}, 'Dívidas'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma dívida anotada.')];
   return [el('h1', {}, 'Dívidas'), aviso(),
-    el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Total que eu devo hoje'), el('div', { class: 'grande' }, R.brl(total)), grupos.map(([n, l, k]) => parte(n, soma(l), total, k)), conferir > 0 && el('p', { class: 'cinza sobe' }, `Mais ${conferir} a confirmar, fora da soma.`),
-      (consorcios.length > 0 || consignados.length > 0) && el('div', { class: 'depois' }, el('strong', {}, 'Fora deste total, por mês'), consorcios.length > 0 && linha('Consórcios', R.brl(porMes('consorcio'))), consignados.length > 0 && linha('Consignados', R.brl(porMes('salario')), 'Já desconta do salário'))),
+    el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Tudo que eu devo'), el('div', { class: 'grande' }, R.brl(total + soma(consignados))),
+      grupos.length > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Eu preciso pagar'), el('strong', {}, R.brl(total))), grupos.map(([n, l, k]) => parte(n, soma(l), total, k)), conferir > 0 && el('p', { class: 'cinza sobe' }, `Mais ${conferir} a confirmar, fora da soma.`)),
+      consignados.length > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Já desconta do salário'), el('strong', {}, R.brl(soma(consignados)))), el('p', { class: 'cinza' }, `${consignados.length} ${consignados.length === 1 ? 'consignado' : 'consignados'}, ${R.brl(porMes('salario'))} por mês. Você não precisa separar dinheiro.`)),
+      consorcios.length > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Consórcios'), el('strong', {}, `${R.brl(porMes('consorcio'))} por mês`)), el('p', { class: 'cinza' }, 'Só o valor do mês. As parcelas futuras não estão somadas acima.'))),
     grupos.map(([n, l]) => quadro(n, l, n === 'Atrasado' ? 'Comece por aqui. O valor pode subir com os dias.' : n === 'Cartões' ? 'Fatura em aberto mais as parcelas que faltam.' : n === 'Empréstimos' && custo > 0 ? `Custam cerca de ${R.brl(custo)} de juros por mês.` : null, null, n === 'Cartões' && botao('Abrir Cartões', () => { aba = 'parcelas'; mesCartao = null; desenhar(); scrollTo(0, 0); tentar(verFuturo); }, 'leve curto'))),
-    quadro('Consórcios', consorcios, 'Valor por mês, fora do total.'), quadro('Consignados', consignados, `Saldo que falta, fora do total.${custoSalario > 0 ? ` Custam cerca de ${R.brl(custoSalario)} de juros por mês.` : ''}`)];
+    quadro('Consórcios', consorcios, 'Valor por mês.'), quadro('Consignados', consignados, `Saldo que falta. Já desconta do salário.${custoSalario > 0 ? ` Custam cerca de ${R.brl(custoSalario)} de juros por mês.` : ''}`)];
 }
 const verDividas = async () => { if (espaco) [devo, futuro] = await Promise.all([api.dividas(espaco.id), api.futuro(espaco.id)]); };
 let filtro = null;
