@@ -11,3 +11,12 @@ test('cartões: junta parcelas e faturas pelo nome, sem misturar cartões difere
   const f = (cartao, nome, mes, total) => ({ id: cartao + mes, cartao, nome, mes, total }), r = g.juntarCartoes([{ nome: 'X', total: 500, agora: 50, ate: '2027-05' }, { nome: 'Loja', total: 90, agora: 9, ate: '2027-03' }, { nome: 'Final 1234', total: 10, agora: 10, ate: '2027-02' }], [f('x', 'X', '2026-12', 7), f('x', 'X', '2027-01', 8), f('x-9142', 'X 9142', '2026-08', 99), f('loja', 'Loja Pay', '2027-01', 5), f('z', 'Z', '2027-01', 3)]);
   a.deepEqual(r.map((c) => [c.nome, c.total, c.faturas.map((y) => y.mes), c.filtro]), [['X', 500, ['2027-01', '2026-12'], 'X'], ['Loja Pay', 90, ['2027-01'], 'Loja'], ['Final 1234', 10, [], 'Final 1234'], ['X 9142', 0, ['2026-08'], undefined], ['Z', 0, ['2027-01'], undefined]]);
 });
+test('mês dos cartões: pago, falta e comprometido não se misturam', () => {
+  const f = (cartao, nome, mes, total, situacao) => ({ id: cartao + mes, cartao, nome, mes, total, situacao }), series = [{ cartao: 'X', soma: 300, meses: { '2027-02': 100, '2027-03': 100, '2027-04': 100 } }, { cartao: 'Final 1234', soma: 20, meses: { '2027-02': 20 } }];
+  const b = { series, atual: '2027-01', parcelados: [{ nome: 'X', total: 300, ate: '2027-04' }, { nome: 'Final 1234', total: 20, ate: '2027-02' }], faturas: [f('x', 'X', '2027-01', 900, 'paga'), f('y', 'Y', '2027-01', 500, 'agendada'), f('z', 'Z', '2026-12', null, 'paga'), f('y', 'Y', '2026-12', 40, 'sem_confirmacao')] };
+  const j = g.mesDosCartoes({ ...b, mes: '2027-01' }); a.deepEqual([j.total, j.pago, j.falta, j.depois], [1400, 900, 500, 320]); a.deepEqual(j.lista.map((c) => c.nome), ['Y', 'X', 'Final 1234']);
+  const d = g.mesDosCartoes({ ...b, mes: '2026-12' }); a.deepEqual([d.total, d.pago, d.falta, d.confirmar, d.semValor, d.lista.length], [40, 0, 0, 40, 1, 2]);
+  const v = g.mesDosCartoes({ ...b, mes: '2027-03' }); a.deepEqual([v.total, v.lista.length, v.depois], [100, 1, 100]);
+  // virada: o mês atual já tem fatura e ainda está na lista de futuros
+  const w = g.mesDosCartoes({ ...b, atual: '2027-02', mes: '2027-02', faturas: [f('x', 'X', '2027-02', 700, 'aberta')] }); a.deepEqual([w.total, w.falta, w.depois], [700, 700, 220]);
+});

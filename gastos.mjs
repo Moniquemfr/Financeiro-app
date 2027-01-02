@@ -26,3 +26,15 @@ export function juntarCartoes(parcelados, faturas) {
   for (const p of parcelados) { let c = l.find((x) => igual(x.nome, p.nome)); if (!c) l.push(c = { codigo: p.nome, nome: p.nome, faturas: [] }); Object.assign(c, { total: p.total, agora: p.agora, ate: p.ate, filtro: p.nome }); }
   return l.sort((a, b) => b.total - a.total || (b.faturas[0]?.total ?? 0) - (a.faturas[0]?.total ?? 0) || a.nome.localeCompare(b.nome));
 }
+/** Um mês da aba Cartões. Até o mês atual vale a fatura; dali em diante, só o que já está parcelado. */
+export function mesDosCartoes({ parcelados, faturas, series, mes, atual }) {
+  const futuro = mes > atual, soma = (l, f) => l.reduce((t, x) => t + (f(x) ?? 0), 0), todos = juntarCartoes(parcelados, faturas).map((c) => {
+    const s = c.filtro ? series.filter((x) => x.cartao === c.filtro) : [], fatura = futuro ? null : c.faturas.find((f) => f.mes === mes) ?? null;
+    // a parcela que já veio numa fatura não conta de novo como compromisso
+    return { ...c, fatura, noMes: soma(s, (x) => x.meses[mes]), depois: soma(s, (x) => (x.soma ?? 0) - Object.entries(x.meses).reduce((t, [m, v]) => t + (m < mes || m === mes && (futuro || fatura) ? v : 0), 0)) };
+  });
+  const lista = todos.filter((c) => futuro ? c.noMes > 0 : c.fatura || mes === atual && c.depois > 0).sort((a, b) => futuro ? b.noMes - a.noMes : !!b.fatura - !!a.fatura || (b.fatura && naoPaga(b.fatura)) - (a.fatura && naoPaga(a.fatura)) || (b.fatura?.total ?? 0) - (a.fatura?.total ?? 0));
+  const f = lista.map((c) => c.fatura).filter(Boolean), so = (...s) => soma(f.filter((x) => s.includes(x.situacao)), (x) => x.total);
+  return { lista, futuro, total: futuro ? soma(lista, (c) => c.noMes) : soma(f, (x) => x.total), pago: so('paga'), falta: so('aberta', 'agendada'), confirmar: so('sem_confirmacao'), semValor: f.filter((x) => x.total == null).length, depois: soma(todos, (c) => c.depois) };
+}
+const naoPaga = (f) => f.situacao === 'aberta' || f.situacao === 'agendada';

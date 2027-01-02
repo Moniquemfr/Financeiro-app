@@ -1,7 +1,7 @@
-import { config } from './config.mjs?v=30'; import { criarApi, SemSessao } from './api.mjs?v=30';
-import * as R from './cobranca.mjs?v=30'; import * as G from './gastos.mjs?v=30';
+import { config } from './config.mjs?v=31'; import { criarApi, SemSessao } from './api.mjs?v=31';
+import * as R from './cobranca.mjs?v=31'; import * as G from './gastos.mjs?v=31';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
-let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0;
+let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const maius = (s) => s[0].toUpperCase() + s.slice(1);
 function rotulo(b, t) { b.setAttribute('aria-label', t); return b; }
@@ -30,8 +30,9 @@ function desenhar() {
   if (!espaco) return mostrar(el('h1', {}, 'Nenhuma conta por aqui'), el('p', { class: 'cinza' }, 'Este e-mail não está ligado a nenhum espaço financeiro.'), botao('Sair', sair, 'leve'));
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
   if (fat) return mostrar(teste, fatura());
-  if (aba === 'dividas') return mostrar(teste, dividas()); if (aba === 'parcelas') return mostrar(teste, parcelas()); if (aba === 'painel') return mostrar(teste, painel()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, mesVer ? outroMes() : contas()); const m = document.querySelector('.filtros [aria-pressed=true]'); if (m) m.parentNode.scrollLeft = m.offsetLeft - 60;
+  if (aba === 'dividas') return mostrar(teste, dividas()); if (aba === 'parcelas') { mostrar(teste, parcelas()); return centrar(); } if (aba === 'painel') return mostrar(teste, painel()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, mesVer ? outroMes() : contas()); centrar();
 }
+const centrar = () => { const m = document.querySelector('.filtros [aria-pressed=true]'); if (m) m.parentNode.scrollLeft = m.offsetLeft - 60; };
 // Cada cor tem uma função: vermelho é "já venceu", azul-mar é "faça agora", verde é "pago", cinza é "pode esperar".
 const venceu = (c) => !c.pagaEm && R.dias(hoje(), c.vence) < 0;
 const lerValor = (t) => { const n = Math.round(Number(t.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100); return t.trim() && Number.isSafeInteger(n) && n >= 0 ? n : null; };
@@ -88,15 +89,6 @@ const abrirFatura = (id) => { const guarda = fat?.volta ?? scrollY; fat = { id, 
 const fecharFatura = () => { const y = fat.volta; fat = null; busca = ''; erro = ''; desenhar(); scrollTo(0, y); };
 const infoFatura = (f) => f.itens ? `${f.itens} ${f.itens === 1 ? 'gasto anotado' : 'gastos anotados'}` : 'Ainda sem os gastos';
 const linhaFatura = (f) => el('button', { type: 'button', class: 'total seta fatura', onclick: () => abrirFatura(f.id) }, linha(maius(R.mesTexto(f.mes)), f.total == null ? 'Sem valor' : R.brl(f.total), infoFatura(f)));
-// Cada cartão abre como os consórcios: dentro dele ficam as faturas e o caminho para as parcelas.
-function cartoes(geral) {
-  const l = G.juntarCartoes(geral.cartoes, faturas ?? []); if (!l.length) return null;
-  return el('section', { class: 'cartao' }, linha(el('h2', {}, 'Cartões'), R.brl(l.reduce((t, c) => t + c.total, 0))), el('p', { class: 'cinza' }, 'Total que falta em parcelas. Toque no cartão para ver as faturas.'),
-    el('div', { class: 'meses' }, l.map((c) => el('details', { open: cartaoAberto === c.codigo, ontoggle: (e) => { if (e.target.open) cartaoAberto = c.codigo; else if (cartaoAberto === c.codigo) cartaoAberto = null; } },
-      el('summary', {}, linha(c.nome, c.total ? R.brl(c.total) : '', c.total ? `Até ${R.mesTexto(c.ate)}` : 'Sem parcela anotada')),
-      c.faturas.length ? c.faturas.map(linhaFatura) : el('p', { class: 'cinza' }, 'Nenhuma fatura anotada.'),
-      c.filtro && botao('Ver as compras parceladas', () => { voltaY = scrollY; filtro = c.filtro; desenhar(); scrollTo(0, 0); }, 'leve curto')))));
-}
 const diaCurto = (d) => d ? `${d.slice(8)}/${d.slice(5, 7)}` : '';
 const reais = (c) => c < 0 ? `− ${R.brl(-c)}` : R.brl(c);
 const gasto = (i, n) => linha(n, reais(i.centavos), sub(diaCurto(i.dia), i.parcela && i.parcelas && `parcela ${i.parcela} de ${i.parcelas}`, i.centavos < 0 && 'estorno'));
@@ -203,16 +195,18 @@ function dividas() {
   const acordos = devo.filter((d) => d.grupo === 'acordo').map((d) => ({ ...d, linhas: [d.faltam && `${faltam(d.faltam)} de ${R.brl(d.valor)}, ${ate(d.ate)}`, d.aviso] }));
   const todos = dados.dividas.map((d) => ({ ...d, linhas: [juro(d) ? `Cerca de ${R.brl(juro(d))} de juros por mês (${String(d.juroMes).replace('.', ',')}%)` : 'Juro a confirmar', d.observacao] }));
   const doSalario = (d) => /^Desconta do salário/.test(d.observacao ?? ''), emprestimos = todos.filter((d) => !doSalario(d)), consignados = todos.filter(doSalario);
-  const consorcios = futuro.series.filter((x) => x.grupo === 'consorcio').map((x) => ({ nome: x.nome, centavos: x.soma, linhas: [`${faltam(x.faltam)} de ${R.brl(x.valor)}, ${ate(x.ate)}`] }));
-  const grupos = [['Acordos', acordos], ['Cartões', cartoes], ['Empréstimos', emprestimos]].filter(([, l]) => l.length), total = grupos.reduce((t, [, l]) => t + soma(l), 0), custo = emprestimos.reduce((t, d) => t + juro(d), 0), custoSalario = consignados.reduce((t, d) => t + juro(d), 0), noSalario = futuro.series.filter((x) => x.grupo === 'salario').reduce((t, x) => t + x.valor, 0), conferir = grupos.flatMap(([, l]) => l).filter((d) => d.centavos == null).length;
+  // conta atrasada que não é cartão nem acordo (essas já estão nos seus grupos)
+  const atrasadas = dados.contas.filter((c) => venceu(c) && !c.noCartao && !/^(FAT-|IPTU-ACORDO|ACORDO-)/.test(c.id)).map((c) => ({ nome: c.nome, centavos: c.centavos, linhas: [maius(R.quando(c, hoje()))] }));
+  const grupos = [['Atrasado', atrasadas, 'vencido'], ['Cartões', cartoes], ['Acordos', acordos], ['Empréstimos', emprestimos]].filter(([, l]) => l.length), total = grupos.reduce((t, [, l]) => t + soma(l), 0), custoSalario = consignados.reduce((t, d) => t + juro(d), 0), custo = emprestimos.reduce((t, d) => t + juro(d), 0), porMes = (g) => futuro.series.filter((x) => x.grupo === g).reduce((t, x) => t + x.valor, 0), conferir = grupos.flatMap(([, l]) => l).filter((d) => d.centavos == null).length;
+  const consorcios = futuro.series.filter((x) => x.grupo === 'consorcio').map((x) => ({ nome: x.nome, centavos: x.valor, linhas: [maius(ate(x.ate))] }));
   const item = (d) => el('div', { class: 'item' }, linha(d.nome, d.centavos == null ? 'A confirmar' : R.brl(d.centavos)), d.linhas.filter(Boolean).map((x) => el('p', { class: 'cinza pequeno' }, x)));
-  const grupo = (nome, l, sub) => { const b = el('div', { class: 'barra' }); b.style.width = `${total && soma(l) ? Math.max(2, soma(l) / total * 100) : 0}%`; return el('details', { open: true }, el('summary', {}, linha(nome, R.brl(soma(l)), sub ?? `${l.length} ${l.length === 1 ? 'dívida' : 'dívidas'}${total ? `, ${soma(l) && soma(l) / total < 0.01 ? 'menos de 1' : Math.round(soma(l) / total * 100)}% do total` : ''}`), !sub && b), [...l].sort((a, b2) => (a.centavos ?? Infinity) - (b2.centavos ?? Infinity)).map(item)); };
+  const quadro = (nome, l, nota, valorTopo, extra) => l.length > 0 && el('section', { class: 'cartao lista' }, linha(el('h2', {}, nome), R.brl(valorTopo ?? soma(l))), nota && el('p', { class: 'cinza' }, nota), [...l].sort((x, y) => (y.centavos ?? -1) - (x.centavos ?? -1)).map(item), extra);
   if (!grupos.length && !consorcios.length && !consignados.length) return [el('h1', {}, 'Dívidas'), aviso(), el('p', { class: 'cinza' }, 'Nenhuma dívida anotada.')];
-  return [el('h1', {}, 'Dívidas'), aviso(), el('div', {}, el('p', { class: 'cinza' }, 'Total que eu devo'), el('div', { class: 'grande' }, R.brl(total)), (consignados.length > 0 || consorcios.length > 0) && el('p', { class: 'cinza' }, `Sem ${[consignados.length > 0 && 'consignados', consorcios.length > 0 && 'consórcios'].filter(Boolean).join(' e ')}.`), conferir > 0 && el('p', { class: 'cinza' }, `Mais ${conferir} a confirmar, fora da soma.`)),
-    custo > 0 && el('p', { class: 'faixa' }, 'Os empréstimos custam cerca de ', el('strong', {}, `${R.brl(custo)} de juros por mês`), '.'),
-    el('div', { class: 'meses' }, grupos.map(([n, l]) => grupo(n, l))),
-    (consignados.length > 0 || consorcios.length > 0) && [el('h2', {}, 'Fora do total'), el('div', { class: 'meses' }, consignados.length > 0 && grupo('Consignados', consignados, `Já sai do salário${noSalario ? `: ${R.brl(noSalario)} por mês` : ''}`), consorcios.length > 0 && grupo('Consórcios', consorcios, `${consorcios.length} ${consorcios.length === 1 ? 'cota' : 'cotas'}, ${R.brl(futuro.series.filter((x) => x.grupo === 'consorcio').reduce((t, x) => t + x.valor, 0))} por mês`)), el('p', { class: 'cinza' }, [custoSalario > 0 && `Os consignados custam cerca de ${R.brl(custoSalario)} de juros por mês.`, consorcios.length > 0 && 'Nos consórcios, o valor é a soma das parcelas que faltam, pelo preço de hoje.'].filter(Boolean).join(' '))],
-    el('p', { class: 'cinza' }, 'As contas do mês, como energia e plano de saúde, ficam em Meu mês.')];
+  return [el('h1', {}, 'Dívidas'), aviso(),
+    el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Total que eu devo hoje'), el('div', { class: 'grande' }, R.brl(total)), grupos.map(([n, l, k]) => parte(n, soma(l), total, k)), conferir > 0 && el('p', { class: 'cinza sobe' }, `Mais ${conferir} a confirmar, fora da soma.`),
+      (consorcios.length > 0 || consignados.length > 0) && el('div', { class: 'depois' }, el('strong', {}, 'Fora deste total, por mês'), consorcios.length > 0 && linha('Consórcios', R.brl(porMes('consorcio'))), consignados.length > 0 && linha('Consignados', R.brl(porMes('salario')), 'Já desconta do salário'))),
+    grupos.map(([n, l]) => quadro(n, l, n === 'Atrasado' ? 'Comece por aqui. O valor pode subir com os dias.' : n === 'Cartões' ? 'Fatura em aberto mais as parcelas que faltam.' : n === 'Empréstimos' && custo > 0 ? `Custam cerca de ${R.brl(custo)} de juros por mês.` : null, null, n === 'Cartões' && botao('Abrir Cartões', () => { aba = 'parcelas'; mesCartao = null; desenhar(); scrollTo(0, 0); tentar(verFuturo); }, 'leve curto'))),
+    quadro('Consórcios', consorcios, 'Valor por mês, fora do total.'), quadro('Consignados', consignados, `Saldo que falta, fora do total.${custoSalario > 0 ? ` Custam cerca de ${R.brl(custoSalario)} de juros por mês.` : ''}`)];
 }
 const verDividas = async () => { if (espaco) [devo, futuro] = await Promise.all([api.dividas(espaco.id), api.futuro(espaco.id)]); };
 let filtro = null;
@@ -224,15 +218,9 @@ function mesAMes(r) {
   return el('div', { class: 'meses' }, meses.map((x, k) => { const barra = el('div', { class: 'barra' }); barra.style.width = `${Math.max(3, x.total / maior * 100)}%`;
     return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || !k ? R.mesTexto(x.mes) : nomeMes(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.numero && `${i.numero} de ${i.total}`, i.ultima && 'última parcela')))); }));
 }
-// Resumo no topo: quanto falta ao todo, de que é feito e como os próximos meses caem.
-function resumoParcelas(r, acordos) {
-  const noCartao = r.cartoes.reduce((t, c) => t + c.total, 0), noAcordo = acordos.reduce((t, s) => t + s.soma, 0), total = noCartao + noAcordo, p = r.meses[0], maior = Math.max(1, ...r.meses.map((x) => x.total)); if (!p) return null;
-  const parte = (nome, v) => { const b = el('div', { class: 'barra' }); b.style.width = `${v ? Math.max(3, v / Math.max(1, total) * 100) : 0}%`; return v > 0 && el('div', { class: 'parte' }, linha(nome, R.brl(v)), b); };
-  return el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, 'Falta pagar ao todo'), el('div', { class: 'grande' }, R.brl(total)), el('p', { class: 'cinza' }, `Parcelas dos cartões e acordos, de ${nomeMes(p.mes)} em diante.`), parte('Cartões', noCartao), parte('Acordos', noAcordo),
-    el('h2', {}, 'Próximos meses'), el('p', { class: 'cinza' }, `Em ${nomeMes(p.mes)} vêm `, el('strong', {}, R.brl(p.total)), ', já com os consórcios.', r.alivio && ` Em ${nomeMes(r.alivio.mes)} cai para ${R.brl(r.alivio.total)}.`),
-    el('div', { class: 'colunas', role: 'img', 'aria-label': r.meses.map((x) => `${nomeMes(x.mes)}: ${R.brl(x.total)}`).join(', ') }, r.meses.map((x, k) => { const c = el('div', { class: k ? 'coluna' : 'coluna forte' }); c.style.height = `${Math.max(3, x.total / maior * 100)}%`; return el('div', {}, el('div', { class: 'trilho' }, c), el('span', {}, nomeMes(x.mes).slice(0, 3))); })),
-    el('div', { class: 'meses' }, el('details', { class: 'tudo', open: mesesAberto, ontoggle: (e) => { if (e.target.classList.contains('tudo')) mesesAberto = e.target.open; } }, el('summary', {}, linha('Ver o valor de cada mês', '')), mesAMes(r))));
-}
+const parte = (nome, v, total, classe = '') => { if (!(v > 0)) return null; const b = el('div', { class: `barra ${classe}` }); b.style.width = `${Math.max(3, v / Math.max(1, total) * 100)}%`; return el('div', { class: 'parte' }, linha(nome, R.brl(v)), b); };
+const selo = (f) => { if (!f) return null; const atrasada = f.situacao === 'aberta' && f.vence && f.vence < hoje(), dia = (d) => Number(d.slice(8));
+  const [classe, texto] = f.situacao === 'paga' ? ['pago', 'Paga'] : atrasada ? ['vencido', 'Vencida'] : f.situacao === 'agendada' ? ['azul', `Agendada, dia ${dia(f.agendada)}`] : f.situacao === 'aberta' ? ['azul', f.vence ? `Falta pagar, dia ${dia(f.vence)}` : 'Falta pagar'] : ['', 'Sem confirmação']; return el('span', { class: `selo ${classe}` }, texto); };
 function umCartao() {
   const l = futuro.series.filter((s) => s.cartao === filtro), r = R.resumoFuturo({ ...futuro, series: l }), c = r.cartoes[0];
   return [botao('‹ Voltar', () => { const y = voltaY; filtro = null; desenhar(); scrollTo(0, y); }, 'leve voltar'), el('h1', {}, filtro),
@@ -240,17 +228,22 @@ function umCartao() {
     el('section', { class: 'cartao lista' }, el('h2', {}, 'Compras parceladas'), el('p', { class: 'cinza' }, 'O valor é o total que falta de cada uma.'), l.map(compra)),
     el('section', { class: 'cartao' }, el('h2', {}, 'Quanto vem por mês'), mesAMes(r))];
 }
+// Aba Cartões: as faturas do mês no topo, o comprometido separado, e cada cartão embaixo.
 function parcelas() {
-  if (!futuro) return [el('h1', {}, 'Cartões e parcelas'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verFuturo), 'forte')];
+  if (!futuro || !faturas) return [el('h1', {}, 'Cartões'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verFuturo), 'forte')];
   if (filtro && futuro.series.some((s) => s.cartao === filtro)) return umCartao(); filtro = null;
-  const r = R.resumoFuturo(futuro), m = futuro.inicio, so = (g) => futuro.series.filter((s) => s.grupo === g), soma = (l, v) => R.brl(l.reduce((t, s) => t + v(s), 0));
-  const quadro = (titulo, nota, l, total, item) => l.length > 0 && el('section', { class: 'cartao lista' }, linha(el('h2', {}, titulo), total), el('p', { class: 'cinza' }, nota), l.map(item));
-  const porMes = (s) => linha(s.nome.replace(/ · R\$ [\d.,]+(?= ·|$)/, ''), R.brl(s.valor), `Até ${R.mesTexto(s.ate)}`);
-  return [el('h1', {}, 'Cartões e parcelas'), aviso(), resumoParcelas(r, so('acordo')), cartoes(r),
-    quadro('Acordos', 'Total que falta.', so('acordo'), soma(so('acordo'), (s) => s.soma), compra),
-    quadro('Consórcios', 'Valor por mês.', so('consorcio'), soma(so('consorcio'), (s) => s.meses[m] ?? 0), porMes),
-    quadro('Desconta do salário', 'Valor por mês. Você não precisa pagar.', so('salario'), soma(so('salario'), (s) => s.meses[m] ?? 0), porMes),
-    !futuro.series.length && el('p', { class: 'cinza' }, 'Nenhuma parcela anotada para os próximos meses.')];
+  const atual = R.mesAtual(hoje()), series = futuro.series.filter((s) => s.cartao), geral = R.resumoFuturo({ ...futuro, series }), mes = mesCartao ?? atual, base = { parcelados: geral.cartoes, faturas, series, atual }, d = G.mesDosCartoes({ ...base, mes });
+  const prox = geral.meses.filter((x) => x.mes > atual && x.total > 0), chips = [...new Set([...faturas.map((f) => f.mes).filter((m) => m <= atual), atual, ...prox.map((x) => x.mes)])].sort(), nm = nomeMes(mes);
+  const abre = (c) => { const outras = c.faturas.filter((f) => f !== c.fatura); return el('details', { open: cartaoAberto === c.codigo, ontoggle: (e) => { if (e.target.open) cartaoAberto = c.codigo; else if (cartaoAberto === c.codigo) cartaoAberto = null; } },
+    el('summary', {}, linha(c.nome, d.futuro ? R.brl(c.noMes) : c.fatura ? c.fatura.total == null ? 'Sem valor' : R.brl(c.fatura.total) : '', [selo(c.fatura), el('span', {}, d.futuro ? 'Em parcelas' : c.depois > 0 ? `${c.fatura ? 'Mais ' : ''}${R.brl(c.depois)} em parcelas` : c.filtro ? '' : 'Sem parcela anotada')])),
+    c.fatura && ir(`Ver os gastos de ${nm}`, infoFatura(c.fatura), () => abrirFatura(c.fatura.id)), c.filtro && ir('Ver as compras parceladas', `Acabam em ${R.mesTexto(c.ate)}`, () => { voltaY = scrollY; filtro = c.filtro; desenhar(); scrollTo(0, 0); }),
+    !d.futuro && outras.length > 0 && [el('p', { class: 'cinza pequeno sobe' }, 'Outras faturas'), outras.map(linhaFatura)]); };
+  const ir = (texto, info, acao) => el('button', { type: 'button', class: 'total seta fatura', onclick: acao }, linha(texto, '', info));
+  return [el('h1', {}, 'Cartões'), el('div', { class: 'filtros', role: 'group', 'aria-label': 'Escolher o mês' }, chips.map((m) => { const [n, , ano] = R.mesTexto(m).split(' '), b = el('button', { type: 'button', onclick: () => { mesCartao = m === atual ? null : m; cartaoAberto = null; desenhar(); } }, maius(n) + (ano === atual.slice(0, 4) ? '' : ` ${ano}`)); b.setAttribute('aria-pressed', String(m === mes)); return b; })), aviso(),
+    el('section', { class: 'cartao dash' }, el('p', { class: 'cinza' }, d.futuro ? `Já comprometido em ${nm}` : `Faturas de ${nm}`), el('div', { class: 'grande' }, R.brl(d.total)),
+      d.futuro ? el('p', { class: 'cinza' }, 'Só as parcelas que já existem. A fatura vai vir maior, com as compras novas.') : [medidor(d.pago, d.total, 'Já pago'), linha('Pago', R.brl(d.pago)), d.falta > 0 && linha(el('strong', {}, 'Falta'), el('strong', {}, R.brl(d.falta))), d.confirmar > 0 && linha('Sem confirmação', R.brl(d.confirmar)), d.semValor > 0 && el('p', { class: 'cinza' }, `${d.semValor === 1 ? 'Uma fatura está' : `${d.semValor} faturas estão`} sem valor e fora da soma.`)],
+      mes === atual && d.depois > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Já comprometido depois'), el('strong', {}, R.brl(d.depois))), el('p', { class: 'cinza' }, 'Só parcelas. Compras novas somam a isto.'), prox.slice(0, 3).map((x) => linha(maius(nomeMes(x.mes)), R.brl(x.total))))),
+    d.lista.length ? el('section', { class: 'cartao' }, el('h2', {}, d.futuro ? 'De quais cartões' : 'Cada cartão'), el('p', { class: 'cinza' }, 'Toque para abrir.'), el('div', { class: 'meses' }, d.lista.map(abre))) : el('p', { class: 'cinza' }, 'Nenhuma fatura anotada neste mês.')];
 }
 const verFuturo = async () => { if (espaco) { const [f, t] = await Promise.all([api.futuro(espaco.id), api.faturas(espaco.id)]); futuro = f; faturas = t; } };
 const verPainel = async () => { if (espaco) [resumo, futuro] = await Promise.all([api.resumo(espaco.id), api.futuro(espaco.id)]); };
@@ -288,7 +281,7 @@ function painel() {
     antigas.length > 0 && [el('h2', {}, 'Análises anteriores'), el('div', { class: 'meses' }, antigas.map((x) => el('details', {}, el('summary', {}, linha(x.conteudo.titulo, '', R.dataTexto(x.em).split(', ')[1])), analise(x, false))))]];
 }
 async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = devo = mesVer = null; mesDados = {}; faturas = fat = null; renda = false; aba = 'painel'; entrar(); }
-menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = mesVer = fat = filtro = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); } });
+menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = mesVer = fat = filtro = mesCartao = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); } });
 // Ao voltar para o app, troca sozinho para a versão nova. Nunca no meio de um preenchimento.
 const versao = new URL(import.meta.url).searchParams.get('v'); let vendo = false;
 async function atualizar() {
