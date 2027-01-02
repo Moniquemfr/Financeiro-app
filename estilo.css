@@ -55,3 +55,4 @@ button.voltar{align-self:flex-start;padding:0;text-decoration:none}.modos{displa
 .tabela .nota td{text-align:left;white-space:normal;padding:2px 0 10px;opacity:.75;font-size:.86rem;border-bottom:1px solid #D9E6EA}
 .tabela tfoot th,.tabela tfoot td{font-weight:700;padding-top:12px}
 .f-cons{background:var(--acao)}.marca.f-cons{background:none}.marca.f-cons::before{background:var(--acao)}
+nav{gap:2px;padding-left:6px;padding-right:6px}nav button{flex:1 1 auto;font-size:14px;padding:8px 3px;white-space:nowrap}summary .selo{font-size:14px;margin-right:0;white-space:nowrap}

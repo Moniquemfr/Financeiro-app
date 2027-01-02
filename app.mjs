@@ -1,7 +1,7 @@
-import { config } from './config.mjs?v=39'; import { criarApi, SemSessao } from './api.mjs?v=39';
-import * as R from './cobranca.mjs?v=39'; import * as G from './gastos.mjs?v=39';
+import { config } from './config.mjs?v=40'; import { criarApi, SemSessao } from './api.mjs?v=40';
+import * as R from './cobranca.mjs?v=40'; import * as G from './gastos.mjs?v=40';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
-let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null, mamae = null;
+let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null, mamae = null, posse = null, item = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 // Ela reconhece o empréstimo pelo valor que sai do salário, não pelo número do contrato.
 const nomeDivida = (n) => n.replace(/^Consignado\b.*?(R\$ [\d.]+,\d{2}).*$/, 'Consignado de $1');
@@ -14,7 +14,7 @@ const mostrar = (...n) => { tela.replaceChildren(...n.flat(Infinity).filter(Bool
 const aviso = () => erro && el('p', { class: 'erro', role: 'alert' }, erro);
 
 async function tentar(f) { erro = ''; try { await f(); } catch (e) { if (e instanceof SemSessao) { dados = null; erro = e.message; return entrar(); } erro = e instanceof TypeError ? 'Sem internet agora. Nada foi alterado.' : e.message; } desenhar(); }
-const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (aba === 'painel') await verPainel(); if (aba === 'dividas') await verDividas(); if (aba === 'contas') await verMes(mesVer ?? R.mesAtual(hoje())); if (aba === 'parcelas') await verFuturo(); if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
+const carregar = async () => { if (!espaco) { const l = await api.espacos(); espaco = l.find((e) => e.ambiente === 'real') ?? l[0] ?? null; } dados = espaco ? await api.painel(espaco.id) : { contas: [], dividas: [], semDados: 0 }; if (aba === 'painel') await verPainel(); if (aba === 'dividas') await verDividas(); if (aba === 'patrimonio') await verPatrimonio(); if (aba === 'contas') await verMes(mesVer ?? R.mesAtual(hoje())); if (aba === 'parcelas') await verFuturo(); if (avisos === 'verificando') { avisos = 'aguarde'; verAvisos(); } };
 
 function entrar(pediu = false) {
   const campo = pediu ? el('input', { id: 'codigo', autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: false }) : el('input', { id: 'email', type: 'email', autocomplete: 'email', value: email });
@@ -32,6 +32,7 @@ function desenhar() {
   if (!espaco) return mostrar(el('h1', {}, 'Nenhuma conta por aqui'), el('p', { class: 'cinza' }, 'Este e-mail não está ligado a nenhum espaço financeiro.'), botao('Sair', sair, 'leve'));
   const teste = espaco.ambiente === 'teste' && el('span', { class: 'teste' }, 'Teste: contas inventadas');
   if (fat) return mostrar(teste, fatura());
+  if (aba === 'patrimonio') return mostrar(teste, patrimonio());
   if (aba === 'dividas') return mostrar(teste, dividas()); if (aba === 'parcelas') { mostrar(teste, parcelas()); return centrar(); } if (aba === 'painel') return mostrar(teste, painel()); if (edita) return mostrar(teste, preencher()); if (curto) return mostrar(teste, dinheiroCurto()); mostrar(teste, mesVer ? outroMes() : contas()); centrar();
 }
 const centrar = () => { const m = document.querySelector('.filtros [aria-pressed=true]'); if (m) m.parentNode.scrollLeft = m.offsetLeft - 60; };
@@ -294,15 +295,38 @@ function painel() {
     antigas.length > 0 && [el('h2', {}, 'Análises anteriores'), el('div', { class: 'meses' }, antigas.map((x) => el('details', {}, el('summary', {}, linha(x.conteudo.titulo, '', R.dataTexto(x.em).split(', ')[1])), analise(x, false))))],
     mamae && contasMamae(mamae)];
 }
-async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = mamae = devo = mesVer = null; mesDados = {}; faturas = fat = null; renda = false; aba = 'painel'; entrar(); }
-menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = mesVer = fat = filtro = mesCartao = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); } });
+// Patrimônio: o que já existe. Item sem valor aparece como falta e nunca entra na soma.
+const verPatrimonio = async () => { if (espaco) posse = await api.patrimonio(espaco.id); };
+function valorDoItem() {
+  const x = item, v = el('input', { id: 'valorItem', inputMode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: x.rascunho ?? (x.centavos == null ? '' : R.brl(x.centavos).replace(/[^\d.,]/g, '')) });
+  return [el('h1', {}, x.nome), el('p', { class: 'cinza' }, x.tipo === 'bem' ? 'Por quanto daria para vender hoje. Pode ser aproximado.' : 'Some tudo o que está guardado lá hoje.'), aviso(), el('label', {}, 'Valor', v),
+    botao('Salvar', async () => { const n = lerValor(v.value); x.rascunho = v.value; if (n == null) { erro = 'Escreva o valor, como 5000.'; return desenhar(); }
+      await tentar(async () => { await api.patrimonioValor(espaco.id, x.tipo, x.id, n); item = null; await verPatrimonio(); scrollTo(0, 0); }); }, 'forte'), botao('Voltar', () => { item = null; erro = ''; desenhar(); }, 'leve')];
+}
+function patrimonio() {
+  if (!posse) return [el('h1', {}, 'Patrimônio'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verPatrimonio), 'forte')];
+  if (item) return valorDoItem();
+  const p = posse, com = (l) => l.filter((x) => x.centavos != null), soma = (l) => l.reduce((t, x) => t + x.centavos, 0), dia = (d) => R.dataTexto(d).split(', ')[1] + (d.slice(0, 4) === hoje().slice(0, 4) ? '' : ` de ${d.slice(0, 4)}`), falta = [...p.guardado, ...p.bens].filter((x) => x.centavos == null), bens = com(p.bens);
+  const editar = (x) => rotulo(botao(x.centavos == null ? 'Preencher' : R.brl(x.centavos), () => { item = { ...x }; erro = ''; desenhar(); scrollTo(0, 0); }, 'leve curto'), `${x.centavos == null ? 'Preencher' : 'Mudar'} valor: ${x.nome}`);
+  const lista = (titulo, l, sub) => l.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, titulo), l.map((x) => linha(x.nome, editar(x), sub(x))));
+  return [el('h1', {}, 'Patrimônio'), aviso(),
+    el('section', { class: 'cartao' }, el('p', { class: 'cinza' }, 'Dinheiro guardado confirmado'), el('div', { class: 'grande' }, R.brl(soma(com(p.guardado)))), com(p.guardado).map((x) => linha(x.nome, editar(x), `Saldo de ${dia(x.em)}`))),
+    lista('Falta confirmar', falta, (x) => x.nota),
+    bens.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Bens'), bens.map((x) => linha(x.nome, editar(x), `Valor de ${dia(x.em)}`)), bens.length > 1 && linha(el('strong', {}, 'Total'), el('strong', {}, R.brl(soma(bens))))),
+    p.analises.length > 0 && el('section', { class: 'cartao' }, el('h2', {}, 'Análises'), el('p', { class: 'cinza' }, 'Toque para abrir.'), el('div', { class: 'meses' }, p.analises.map((a) => el('details', {}, el('summary', {}, el('div', { class: 'linha' }, el('div', {}, a.titulo), el('span', { class: a.pronta ? 'selo pago' : a.chegou ? 'selo azul' : 'selo' }, a.pronta ? 'Pronta' : a.chegou ? 'Já dá para pedir' : a.falta))),
+      el('p', {}, a.chegou ? 'O dado que faltava chegou. Peça esta análise ao Claude.' : a.texto), a.pronta && el('p', { class: 'cinza pequeno' }, `Feita em ${dia(a.em)}`))))),
+    p.metas.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Metas'), p.metas.map((m) => linha(m.titulo, '', m.texto))),
+    !p.guardado.length && !p.bens.length && el('p', { class: 'cinza' }, 'Nada anotado ainda.')];
+}
+async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = mamae = devo = posse = item = mesVer = null; mesDados = {}; faturas = fat = null; renda = false; aba = 'painel'; entrar(); }
+menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = item = mesVer = fat = filtro = mesCartao = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); if (aba === 'patrimonio') tentar(verPatrimonio); } });
 // Ao voltar para o app, troca sozinho para a versão nova. Nunca no meio de um preenchimento.
 const versao = new URL(import.meta.url).searchParams.get('v'); let vendo = false;
 async function atualizar() {
-  if (vendo || document.hidden || !dados || edita || curto || renda) return; vendo = true;
-  try { const h = await (await fetch('./?t=' + Date.now(), { cache: 'no-store' })).text(), nova = h.match(/app\.mjs\?v=(\d+)/)?.[1]; if (nova && Number(nova) > Number(versao) && !edita && !curto && !renda && !document.hidden) location.replace('./?v=' + nova); } catch { /* sem internet: fica na versão atual */ } finally { vendo = false; }
+  if (vendo || document.hidden || !dados || edita || item || curto || renda) return; vendo = true;
+  try { const h = await (await fetch('./?t=' + Date.now(), { cache: 'no-store' })).text(), nova = h.match(/app\.mjs\?v=(\d+)/)?.[1]; if (nova && Number(nova) > Number(versao) && !edita && !item && !curto && !renda && !document.hidden) location.replace('./?v=' + nova); } catch { /* sem internet: fica na versão atual */ } finally { vendo = false; }
 }
 document.addEventListener('visibilitychange', atualizar); setInterval(atualizar, 600000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto && !edita && !renda && !fat) tentar(carregar); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && dados && !curto && !edita && !item && !renda && !fat) tentar(carregar); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => { recado = `Os avisos pararam na etapa “preparar o navegador”. Detalhe: ${e.name}: ${e.message}`; });
 api.entrou() ? tentar(carregar) : entrar();
