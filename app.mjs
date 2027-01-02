@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=35'; import { criarApi, SemSessao } from './api.mjs?v=35';
-import * as R from './cobranca.mjs?v=35'; import * as G from './gastos.mjs?v=35';
+import { config } from './config.mjs?v=36'; import { criarApi, SemSessao } from './api.mjs?v=36';
+import * as R from './cobranca.mjs?v=36'; import * as G from './gastos.mjs?v=36';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null, mamae = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -76,7 +76,7 @@ function outroMes() {
   return [topo, el('div', {}, el('p', { class: 'cinza' }, maius(R.mesTexto(mesVer))), el('div', { class: 'grande' }, passado ? R.brl(r.pago) : `≈ ${R.brl(r.total)}`), el('p', { class: 'cinza' }, vazio ? 'Nada anotado para este mês.' : passado ? 'Pago, contando só o que tem valor anotado.' : 'Já previsto. Aumenta quando as faturas fecharem.')),
     d.contas.length > 0 && bloco(passado ? 'Contas do mês' : 'Já registradas', '', null, d.contas.map((c) => linha(nomeCurto(c.nome), c.centavos == null ? 'Sem valor' : R.brl(c.centavos), passado || c.paga ? quandoPaga(c) : c.vence && maius(R.dataTexto(c.vence))))),
     r.fixas.length > 0 && bloco('Acordos e consórcios', R.brl(r.fixas.reduce((s, x) => s + x.centavos, 0)), null, r.fixas.map((x) => linha(x.nome, R.brl(x.centavos), sub(x.total && `${x.total - x.faltam + 1} de ${x.total}`, x.ultima && 'última parcela')))),
-    r.cartoes.length > 0 && el('section', { class: 'cartao' }, linha(el('h2', {}, 'Cartões'), R.brl(r.cartoes.reduce((s, x) => s + x.centavos, 0))), el('p', { class: 'cinza' }, `Só as parcelas que já tenho anotadas.${ultimas ? ` As últimas faturas somaram ${R.brl(ultimas)}.` : ''}`), el('div', { class: 'meses' }, r.cartoes.map((c) => { const info = sub(c.dia && `Perto do dia ${c.dia}`, c.ultima != null && `${R.mesTexto(c.ultimaEm).split(' ')[0]} foi ${R.brl(c.ultima)}`); return c.itens.length ? el('details', {}, el('summary', {}, linha(c.nome, R.brl(c.centavos), info)), c.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.total && `${i.total - i.faltam + 1} de ${i.total}`, i.ultima && 'última parcela')))) : el('div', { class: 'semparcela' }, linha(c.nome, el('span', { class: 'cinza pequeno' }, 'Sem parcela anotada'), info)); }))),
+    r.cartoes.length > 0 && el('section', { class: 'cartao' }, linha(el('h2', {}, 'Cartões'), R.brl(r.cartoes.reduce((s, x) => s + x.centavos, 0))), el('p', { class: 'cinza' }, `Só as parcelas que já tenho anotadas.${ultimas ? ` As últimas faturas somaram ${R.brl(ultimas)}.` : ''}`), el('div', { class: 'meses' }, r.cartoes.map((c) => { const info = sub(c.dia && `Perto do dia ${c.dia}`, c.ultima != null && `${R.mesTexto(c.ultimaEm).split(' ')[0]} foi ${R.brl(c.ultima)}`); return c.itens.length ? el('details', {}, el('summary', {}, linha(c.nome, R.brl(c.centavos), info)), c.itens.map((i) => linha(i.nome, R.brl(i.centavos), i.total === 1 ? 'Uma vez só' : sub(i.total && `${i.total - i.faltam + 1} de ${i.total}`, i.ultima && 'última parcela')))) : el('div', { class: 'semparcela' }, linha(c.nome, el('span', { class: 'cinza pequeno' }, 'Sem parcela anotada'), info)); }))),
     r.usuais.length > 0 && bloco('Costumam vir todo mês', `≈ ${R.brl(r.costuma)}`, 'Usei o último valor conhecido. Pode mudar.', r.usuais.map(daqui)),
     botao(`Voltar para ${R.mesTexto(atual).split(' ')[0]}`, () => irMes(atual))];
 }
@@ -215,11 +215,11 @@ const verDividas = async () => { if (espaco) devo = await api.dividas(espaco.id)
 let filtro = null;
 // Um quadro por tipo, e um tipo de número por quadro: total que falta ou valor por mês, nunca os dois juntos.
 const nomeMes = (m) => R.mesTexto(m).split(' ')[0];
-const compra = (s) => linha(s.nome, R.brl(s.soma), `${s.faltam === 1 ? 'Falta 1 parcela' : `Faltam ${s.faltam} de ${R.brl(s.valor)}`}, até ${R.mesTexto(s.ate)}`);
+const compra = (s) => linha(s.nome, R.brl(s.soma), s.total === 1 ? `Uma vez só, em ${R.mesTexto(s.ate)}` : `${s.faltam === 1 ? 'Falta 1 parcela' : `Faltam ${s.faltam} de ${R.brl(s.valor)}`}, até ${R.mesTexto(s.ate)}`);
 function mesAMes(r) {
   const meses = r.meses.filter((x) => x.total), maior = Math.max(1, ...meses.map((x) => x.total));
   return el('div', { class: 'meses' }, meses.map((x, k) => { const barra = el('div', { class: 'barra' }); barra.style.width = `${Math.max(3, x.total / maior * 100)}%`;
-    return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || !k ? R.mesTexto(x.mes) : nomeMes(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), sub(i.numero && `${i.numero} de ${i.total}`, i.ultima && 'última parcela')))); }));
+    return el('details', {}, el('summary', {}, linha(maius(x.mes.endsWith('-01') || !k ? R.mesTexto(x.mes) : nomeMes(x.mes)), R.brl(x.total)), barra), x.itens.map((i) => linha(i.nome, R.brl(i.centavos), i.total === 1 ? 'Uma vez só' : sub(i.numero && `${i.numero} de ${i.total}`, i.ultima && 'última parcela')))); }));
 }
 const selo = (f) => { if (!f) return null; const atrasada = f.situacao === 'aberta' && f.vence && f.vence < hoje(), dia = (d) => Number(d.slice(8));
   const [classe, texto] = f.situacao === 'paga' ? ['pago', 'Paga'] : atrasada ? ['vencido', 'Vencida'] : f.situacao === 'agendada' ? ['azul', `Agendada, dia ${dia(f.agendada)}`] : f.situacao === 'aberta' ? ['azul', f.vence ? `Falta pagar, dia ${dia(f.vence)}` : 'Falta pagar'] : ['', 'Sem confirmação']; return el('span', { class: `selo ${classe}` }, texto); };
@@ -266,11 +266,11 @@ function analise(a, atual, neutra) {
       el('div', { class: 'meses' }, c.pontos.map((p) => el('details', {}, el('summary', {}, linha(p.titulo, '')), el('p', { class: 'cinza' }, p.texto))), (c.graficos ?? []).map(grafico), c.faltou?.length > 0 && el('details', {}, el('summary', {}, linha('O que faltou nesta análise', '')), el('ul', { class: 'cinza' }, c.faltou.map((f) => el('li', {}, f))))))];
 }
 const contasMamae = (m) => el('section', { class: 'cartao' }, el('h2', {}, 'Contas da mamãe'), el('p', { class: 'cinza' }, `Em ${nomeMes(m.mes)}. Já estão dentro das suas contas, não somam de novo.`), el('div', { class: 'grande' }, R.brl(m.total)),
-  m.itens.length ? m.itens.map((i) => el('div', { class: 'item' }, linha(i.nome, i.centavos == null ? (i.depois > 0 ? 'Ainda não começou' : 'Sem valor') : R.brl(i.centavos), [i.onde, i.parcela && `parcela ${i.parcela} de ${i.parcelas}`, i.depois > 0 && `vai até ${R.mesTexto(i.ate)}`].filter(Boolean).join(', ')))) : el('p', { class: 'cinza' }, 'Nenhuma conta dela neste mês.'),
-  m.depois > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Ainda vem depois'), el('strong', {}, R.brl(m.depois)))));
+  m.itens.some((i) => !i.comeca) ? m.itens.filter((i) => !i.comeca).map((i) => el('div', { class: 'item' }, linha(i.nome, i.centavos == null ? 'Sem valor' : R.brl(i.centavos), [i.onde, i.parcela && `parcela ${i.parcela} de ${i.parcelas}`].filter(Boolean).join(', ')))) : el('p', { class: 'cinza' }, 'Nenhuma conta dela neste mês.'),
+  m.depois > 0 && el('div', { class: 'depois' }, linha(el('strong', {}, 'Ainda vem depois'), el('strong', {}, R.brl(m.depois))), m.itens.filter((i) => i.depois > 0).map((i) => linha(i.nome, R.brl(i.depois), i.comeca ? `${i.onde}, vem em ${nomeMes(i.comeca)}` : `Até ${R.mesTexto(i.ate)}`))));
 function painel() {
   if (!resumo) return [el('h1', {}, 'Finanças'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verPainel), 'forte')];
-  const r = resumo, mes = R.mesTexto(r.mes).split(' ')[0], [a, ...antigas] = r.analises, sobra = r.renda && r.renda - r.total, acabam = futuro.series.filter((s) => s.cartao && s.ate === r.mes);
+  const r = resumo, mes = R.mesTexto(r.mes).split(' ')[0], [a, ...antigas] = r.analises, sobra = r.renda && r.renda - r.total, acabam = futuro.series.filter((s) => s.cartao && s.ate === r.mes && s.total !== 1);
   if (renda) { const i = el('input', { id: 'renda', inputMode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: r.renda ? R.brl(r.renda).replace(/[^\d.,]/g, '') : '' }); return [el('h1', {}, 'Quanto entra por mês'), el('p', { class: 'cinza' }, 'O que cai na sua conta, já sem os consignados.'), aviso(), el('label', {}, 'Valor', i),
     botao('Salvar', async () => { const n = lerValor(i.value); if (!n) { erro = 'Escreva o valor, como 8000.'; return desenhar(); } await tentar(async () => { await api.renda(espaco.id, n); renda = false; await verPainel(); }); }, 'forte'), botao('Voltar', () => { renda = false; erro = ''; desenhar(); }, 'leve')]; }
   const agora = urgente();
