@@ -1,5 +1,5 @@
-import { config } from './config.mjs?v=40'; import { criarApi, SemSessao } from './api.mjs?v=40';
-import * as R from './cobranca.mjs?v=40'; import * as G from './gastos.mjs?v=40';
+import { config } from './config.mjs?v=41'; import { criarApi, SemSessao } from './api.mjs?v=41';
+import * as R from './cobranca.mjs?v=41'; import * as G from './gastos.mjs?v=41';
 const tela = document.getElementById('tela'), menu = document.getElementById('menu'), api = criarApi({ config });
 let espaco = null, dados = null, aba = 'painel', ultima = null, erro = '', curto = null, edita = null, futuro = null, escolhida = null, resumo = null, devo = null, renda = false, email = '', mexer = null, voltou = null, mesVer = null, mesDados = {}, faturas = null, fat = null, modo = 'lugar', busca = '', cartaoAberto = null, mesesAberto = false, voltaY = 0, mesCartao = null, mamae = null, posse = null, item = null;
 const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -303,6 +303,16 @@ function valorDoItem() {
     botao('Salvar', async () => { const n = lerValor(v.value); x.rascunho = v.value; if (n == null) { erro = 'Escreva o valor, como 5000.'; return desenhar(); }
       await tentar(async () => { await api.patrimonioValor(espaco.id, x.tipo, x.id, n); item = null; await verPatrimonio(); scrollTo(0, 0); }); }, 'forte'), botao('Voltar', () => { item = null; erro = ''; desenhar(); }, 'leve')];
 }
+// Seguros: só informação. A mensalidade já está em Meu mês e não entra em soma nenhuma aqui.
+const faltaSeguro = (s) => [['cobre'], ...(s.tipo === 'vida' ? [['paga'], ['beneficiario']] : []), ['renova']].filter(([k]) => s[k] == null).length;
+function protege(l) {
+  if (!l.length) return null;
+  const campo = (nome, v) => el('div', { class: 'dado' }, el('p', { class: 'cinza pequeno' }, nome), el('p', { class: v == null ? 'cinza' : '' }, v ?? 'Falta confirmar'));
+  return el('section', { class: 'cartao' }, el('h2', {}, 'O que me protege'), el('p', { class: 'cinza' }, 'Seus seguros. Toque para abrir.'), el('div', { class: 'meses' }, l.map((s) => { const n = faltaSeguro(s);
+    return el('details', {}, el('summary', {}, el('div', { class: 'linha' }, el('div', {}, s.nome, el('p', { class: 'cinza pequeno' }, s.custo == null ? 'Sem preço anotado' : `${R.brl(s.custo)} por mês`)), el('span', { class: n ? 'selo' : 'selo pago' }, n ? 'Falta confirmar' : 'Completo'))),
+      campo('O que cobre', s.cobre), s.tipo === 'vida' && [campo('Quanto paga', s.paga == null ? null : R.brl(s.paga)), campo('Quem recebe', s.beneficiario)], campo('Quando renova', s.renova && `${R.dataTexto(s.renova).split(', ')[1]} de ${s.renova.slice(0, 4)}`), s.pagoPor && campo('Como é pago', s.pagoPor)); })),
+    l.some(faltaSeguro) && el('p', { class: 'cinza pequeno' }, 'Para completar, mande ao Claude ou ao ChatGPT um print do seguro.'));
+}
 function patrimonio() {
   if (!posse) return [el('h1', {}, 'Patrimônio'), aviso() || el('p', { class: 'cinza' }, 'Carregando…'), erro && botao('Tentar de novo', () => tentar(verPatrimonio), 'forte')];
   if (item) return valorDoItem();
@@ -313,10 +323,11 @@ function patrimonio() {
     el('section', { class: 'cartao' }, el('p', { class: 'cinza' }, 'Dinheiro guardado confirmado'), el('div', { class: 'grande' }, R.brl(soma(com(p.guardado)))), com(p.guardado).map((x) => linha(x.nome, editar(x), `Saldo de ${dia(x.em)}`))),
     lista('Falta confirmar', falta, (x) => x.nota),
     bens.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Bens'), bens.map((x) => linha(x.nome, editar(x), `Valor de ${dia(x.em)}`)), bens.length > 1 && linha(el('strong', {}, 'Total'), el('strong', {}, R.brl(soma(bens))))),
+    protege(p.seguros ?? []),
     p.analises.length > 0 && el('section', { class: 'cartao' }, el('h2', {}, 'Análises'), el('p', { class: 'cinza' }, 'Toque para abrir.'), el('div', { class: 'meses' }, p.analises.map((a) => el('details', {}, el('summary', {}, el('div', { class: 'linha' }, el('div', {}, a.titulo), el('span', { class: a.pronta ? 'selo pago' : a.chegou ? 'selo azul' : 'selo' }, a.pronta ? 'Pronta' : a.chegou ? 'Já dá para pedir' : a.falta))),
       el('p', {}, a.chegou ? 'O dado que faltava chegou. Peça esta análise ao Claude.' : a.texto), a.pronta && el('p', { class: 'cinza pequeno' }, `Feita em ${dia(a.em)}`))))),
     p.metas.length > 0 && el('section', { class: 'cartao lista' }, el('h2', {}, 'Metas'), p.metas.map((m) => linha(m.titulo, '', m.texto))),
-    !p.guardado.length && !p.bens.length && el('p', { class: 'cinza' }, 'Nada anotado ainda.')];
+    !p.guardado.length && !p.bens.length && !p.seguros?.length && el('p', { class: 'cinza' }, 'Nada anotado ainda.')];
 }
 async function sair() { avisos = 'verificando'; recado = ''; await api.sair(); espaco = dados = ultima = curto = edita = futuro = filtro = escolhida = resumo = mamae = devo = posse = item = mesVer = null; mesDados = {}; faturas = fat = null; renda = false; aba = 'painel'; entrar(); }
 menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aba = b.dataset.aba; curto = edita = item = mesVer = fat = filtro = mesCartao = null; erro = ''; desenhar(); scrollTo(0, 0); renda = false; if (aba === 'contas') tentar(() => verMes(R.mesAtual(hoje()))); if (aba === 'parcelas') tentar(verFuturo); if (aba === 'painel') tentar(verPainel); if (aba === 'dividas') tentar(verDividas); if (aba === 'patrimonio') tentar(verPatrimonio); } });
